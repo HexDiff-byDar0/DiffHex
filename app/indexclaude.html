@@ -21141,8 +21141,11 @@ function ctxOffPass(res,chs,W){
   const OKS=new Set(["ok","nb","done","man"]);
   const dc=new Map();for(const q of res)if(q.t>=0&&OKS.has(q.st)){const d=q.t-q.s;dc.set(d,(dc.get(d)||0)+1)}
   let g=0,best=-1;dc.forEach((n,d)=>{if(n>best){best=n;g=d}});
-  const used=res.filter(q=>q.t>=0&&(q.on||q.st==="done")).map(q=>[q.t,q.t+q.L-1,q]);
+  const srcLen=ctxMode==="ab"?panes[0].data.length:(ctxProj&&ctxProj.src&&ctxProj.src.a?ctxProj.src.a.size:0);
+  const aligned=best>0||(srcLen>0&&srcLen===W.length);   // spójny trend przesunięcia albo ten sam układ (długość)
   const fmtO=d=>d===0?"0":(d>0?"+0x":"−0x")+hx(Math.abs(d),1);
+  let used=res.filter(q=>q.t>=0&&(q.on||q.st==="done")).map(q=>[q.t,q.t+q.L-1,q]);
+  /* 1) zmiany zupełnie nierozstrzygnięte (brak kontekstu) – propozycja po offsecie / masce */
   for(const r of res){
     if(r.t>=0||r.lock||r.st!=="none")continue;
     const ch=chs[r.i],seen=[],push=d=>{const t=r.s+d;if(t>=0&&t+r.L<=W.length&&!seen.includes(t))seen.push(t)};
@@ -21153,7 +21156,18 @@ function ctxOffPass(res,chs,W){
     r.t=t;r.on=false;r.st="fz";r.offT=t;r.cx=r.pos.some(x=>W[t+x]!==ch.a[x]&&W[t+x]!==ch.b[x]);
     const base=fill?_L`zmiana typu wygaszenie do 0x${hx(ch.b[0],2)} (maska) – kontekst nic nie wnosi`:_L("brak dopasowania po kontekście");
     const where=d===0?_L("ten sam adres co w oryginale"):_L`adres przesunięty o ${fmtO(d)}`+(best>0?_L(" (jak rozstrzygnięte zmiany)"):"");
-    r.why=_L`dopasowanie po offsecie: ${base}; proponowany ${where}, otoczenie zgodne w ${Math.round(sim*100)}% – sprawdź ręcznie`;
+    r.why=_L`dopasowanie po offsecie: ${base}; proponowany ${where}, otoczenie zgodne w ${Math.round(sim*100)}%`;
+  }
+  /* 2) gdy pliki są wyrównane: przybliżone (fz) leżące na spójnym offsecie podnieś do pewnych
+     „✓ wg offsetu” i od razu zaznacz – nie trzeba ręcznie potwierdzać każdej */
+  if(aligned){
+    used=res.filter(q=>q.t>=0&&(q.on||q.st==="done")).map(q=>[q.t,q.t+q.L-1,q]);
+    for(const r of res){
+      if(r.st!=="fz"||r.lock||r.t<0||(r.t-r.s)!==g)continue;
+      if(used.some(([a,b,q])=>q!==r&&r.t<=b&&r.t+r.L-1>=a))continue;
+      r.st="nb";r.on=true;used.push([r.t,r.t+r.L-1,r]);
+      r.why=(r.why?r.why+" · ":"")+_L`offset ${fmtO(g)} zgodny przy wyrównanych plikach – zaznaczone do naniesienia`;
+    }
   }
 }
 const ctxApplied=new Map(),ctxAiHints=new Map(),ctxHintKey=r=>r.s+":"+r.L+":"+toHex(r.a.subarray(0,8));
@@ -22916,6 +22930,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.44",_L("Dopasowanie po offsetach / maskach: gdy pliki są wyrównane (ten sam układ albo zgodny trend przesunięcia), dopasowania przybliżone leżące na właściwym offsecie są teraz oznaczane jako pewne „✓ wg offsetu” i od razu zaznaczone do naniesienia — nie trzeba ich potwierdzać ręcznie pojedynczo. Dzięki temu po „Szukaj dopasowań” wystarczy „Nanieś zaznaczone do C”. Działa z włączoną opcją „Dopasuj po offsetach / maskach”.")],
   ["2.43",_L("Przycisk „Przenieś wg kontekstu…” otwiera teraz okno zawsze w stanie startowym (puste) — nawet jeśli wcześniej korzystałeś z Projektów albo z przenoszenia wg kontekstu. Zamyka wcześniej otwarty projekt i czyści poprzednie wyniki, więc zaczynasz od czystej karty. Wejście z panelu „Projekty” oraz powrót ze „Sprawdź ręcznie” działają jak dotąd.")],
   ["2.42",_L("Przenoszenie wg kontekstu — nowa opcja „Dopasuj po offsetach / maskach (gdy brak kontekstu)”. Gdy otoczenie zmiany w plikach zupełnie się różni (nie ma podobnych bajtów, więc kontekstu nie da się dopasować), program proponuje miejsce po adresie: ten sam offset co w oryginale albo przesunięty tak jak sąsiednie, rozstrzygnięte zmiany. Rozpoznaje też zmiany typu wygaszenie bloku do stałej (0xFF/0x00 — maski), dla których sam kontekst nic nie wnosi. Propozycje mają status „≈ przybliżone” (do ręcznego potwierdzenia). W „Sprawdź ręcznie” każda zmiana ma teraz na liście także kandydata „ten sam adres”.")],
   ["2.41",_L("Powrót jasnego motywu do poprzedniego, nowoczesnego wyglądu — motyw retro Windows 3.11/95 został usunięty.")],
