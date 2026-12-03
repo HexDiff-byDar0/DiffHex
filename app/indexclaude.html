@@ -219,7 +219,19 @@ body.resizing{cursor:col-resize;user-select:none}
   .work.solo .analysis .tbl{max-height:none}
 }
 @media (min-width:900px){.analysis{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}}
-@media (min-width:1220px){.analysis{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr)}}
+@media (min-width:1220px){.analysis{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)}}
+/* panel „Różnice A | B” (pasek zmian) usunięty z widoku */
+#diffCard{display:none!important}
+/* inspektor danych po prawej stronie okien (gdy nie jesteśmy w trybie jednego okna) */
+.inspposb{margin-left:auto;font-size:12px}
+@media (min-width:1000px){
+  .work.inspright:not(.solo){display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);gap:14px;align-items:start}
+  .work.inspright:not(.solo)>.panes{grid-column:1;grid-row:1}
+  .work.inspright:not(.solo)>.splitter{display:none}
+  .work.inspright:not(.solo)>.analysis{grid-column:1;grid-row:2;margin-top:12px}
+  .work.inspright:not(.solo) .analysis{grid-template-columns:1fr!important}
+  .work.inspright:not(.solo)>#inspCard{grid-column:2;grid-row:1 / span 2;margin:0;align-self:start;position:sticky;top:12px}
+}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0;display:flex;flex-direction:column}
 .card h2{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .chead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}
@@ -805,8 +817,8 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
     <div class="tbl"><table id="sums"></table></div>
     <div class="note">Kliknij wartość, żeby ją skopiować. <b>⌕</b> szuka tej wartości w aktywnym pliku (BE, potem LE) – tak znajdziesz, gdzie zapisana jest suma kontrolna.</div>
   </div>
-  <div class="card">
-    <div class="chead"><h2>Inspektor</h2><span class="range" id="insAt"></span></div>
+  <div class="card" id="inspCard">
+    <div class="chead"><h2>Inspektor</h2><span class="range" id="insAt"></span><button type="button" class="linkb inspposb" id="insPos" title="Przełącz położenie inspektora: pod oknami albo z prawej strony okien">⇥ z prawej</button></div>
     <div class="tbl"><table id="ins"></table></div>
   </div>
   <div class="card" id="diffCard">
@@ -19134,7 +19146,18 @@ function layout(){
   if(!shown(panes[act]))act=0;
   if(booted)savePref("win","a"+(compare?"b":"")+(cOpen?"c":""));
   panes.forEach(p=>p.el.classList.toggle("active",p.i===act));
+  applyInspPos();
 }
+let inspPos=prefs.inspPos==="right"?"right":"bottom";
+function applyInspPos(){
+  const work=$("#work"),insp=$("#inspCard"),an=$(".analysis"),btn=$("#insPos");
+  if(!insp||!an)return;
+  const right=inspPos==="right"&&!work.classList.contains("solo");
+  if(right){if(insp.parentNode!==work)work.appendChild(insp);work.classList.add("inspright")}
+  else{work.classList.remove("inspright");if(insp.parentNode!==an){const d=$("#diffCard");(d&&d.parentNode===an)?an.insertBefore(insp,d):an.appendChild(insp)}}
+  if(btn)btn.textContent=inspPos==="right"?"⤓ na dole":"⇥ z prawej";
+}
+$("#insPos").addEventListener("click",()=>{inspPos=inspPos==="right"?"bottom":"right";savePref("inspPos",inspPos);applyInspPos()});
 
 /* zachowanie otwartych plików przy przeładowaniu strony (zmiana języka) – IndexedDB, tylko na czas jednego przeładowania */
 function stashDb(){return new Promise((res,rej)=>{const q=indexedDB.open("hexdiff-stash",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
@@ -23021,6 +23044,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.48",_L("Panel „Różnice A | B” (pasek zmian) został usunięty z widoku pod oknami. Inspektor danych można teraz ustawić w wybranym miejscu: pod oknami albo z prawej strony — przełącznikiem „⇥ z prawej / ⤓ na dole” w nagłówku inspektora (wybór jest zapamiętywany).")],
   ["2.47",_L("„⚙ Więcej opcji / zapis projektu…” (z szybkiego dialogu) pokazuje teraz kompaktowy widok okna: tylko opis, źródło zmian i zapis projektu, z wkomponowanymi przyciskami „OK – przenieś” i „Anuluj” — bez zaawansowanych ustawień i tabeli wyników. Pełne okno ze wszystkimi ustawieniami nadal otwierasz przyciskiem „🔍 Przenieś wg kontekstu…” w panelu C.")],
   ["2.46",_L("Przycisk „Przenieś wg kontekstu” w górnym pasku działa teraz szybko: pyta tylko „Przenieść zmiany z B względem A do okna C?”, a po OK od razu to wykonuje i pokazuje, ile bajtów zmieniono w pliku docelowym i czym dopasowano (kontekst / offset / maska). Zakłada, że wczytałeś właściwe pliki. Jest przycisk „💾 Zapisz jako projekt…” oraz „⚙ Więcej opcji…”, które otwierają pełne okno. Pełne okno (z panelu C) działa jak dotąd.")],
   ["2.45",_L("„Przenieś wg kontekstu” jest teraz osobnym przyciskiem w górnym pasku (jak „Mapy” czy „Projekty”). Okno zawsze otwiera się w stanie startowym i opisuje metodę dopasowania: najpierw wg kontekstu, a gdy go brak i pliki są wyrównane — wg offsetów lub masek. Po naniesieniu zmian pokazuje w oknie wyraźne podsumowanie: ile bajtów trafiło do pliku docelowego i czym zostały dopasowane (kontekst / offset / maska).")],
