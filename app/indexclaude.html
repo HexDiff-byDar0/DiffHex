@@ -231,6 +231,9 @@ body.resizing{cursor:col-resize;user-select:none}
 /* przenoszenie pasków narzędzi (Widok/Przewijanie/Różnice/Szukaj) */
 .tg-grip{cursor:grab;color:var(--dim);font-size:13px;line-height:1;padding:0 2px;user-select:none;align-self:center;touch-action:none}
 .tg-grip:active{cursor:grabbing}
+.tg-move{border:0;background:none;cursor:pointer;color:var(--muted);font-size:11px;padding:1px 4px;border-radius:4px;align-self:center;white-space:nowrap}
+.tg-move:hover{background:var(--panel2);color:var(--fg)}
+#tgDock .tg-move{display:none}
 .tg.tgdragsrc{opacity:.45}
 .tg.tgover{outline:2px dashed var(--accent);outline-offset:2px}
 .toolsbottom{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
@@ -19550,13 +19553,20 @@ tgApply();
     h.addEventListener("dragstart",e=>{dragBar=h.closest(".tg[data-grp]");if(dragBar){dragBar.classList.add("tgdragsrc");document.body.classList.add("bardrag")}e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","bar")}catch(_){}});
     h.addEventListener("dragend",()=>{if(dragBar)dragBar.classList.remove("tgdragsrc");document.body.classList.remove("bardrag");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));dragBar=null});
   });
+  /* przycisk w każdym pasku: przenieś ten pasek pod okna / z powrotem na górę (jednym kliknięciem) */
+  function updateMoveBtns(){document.querySelectorAll(".tg[data-grp] .tg-move").forEach(b=>{const bar=b.closest(".tg[data-grp]"),atBottom=bar.parentNode===bottom;b.textContent=atBottom?"⬆ na górę":"⬇ pod okna";b.title=atBottom?_L("Przenieś ten pasek z powrotem na górę"):_L("Przenieś ten pasek pod okna")})}
+  [...tools.querySelectorAll(":scope > .tg[data-grp]"),...bottom.querySelectorAll(":scope > .tg[data-grp]")].forEach(bar=>{
+    const grip=bar.querySelector(".tg-grip"),b=document.createElement("button");b.type="button";b.className="tg-move";
+    grip?grip.after(b):bar.prepend(b);
+    b.addEventListener("click",()=>{const atBottom=bar.parentNode===bottom;moveBar(bar,atBottom?tools:bottom,null);syncMarkers();bottom.hidden=!barsIn(bottom).length;updateMoveBtns();saveBarLayout()});
+  });
   function onOver(e){if(!dragBar)return;e.preventDefault();e.dataTransfer.dropEffect="move";const bar=e.target.closest(".tg[data-grp]");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));if(bar&&bar!==dragBar)bar.classList.add("tgover")}
   function onDrop(e){if(!dragBar)return;e.preventDefault();const bar=e.target.closest(".tg[data-grp]");
     if(bar&&bar!==dragBar){const r=bar.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;moveBar(dragBar,bar.parentNode,after?bar.nextElementSibling:bar)}
     else{moveBar(dragBar,e.currentTarget===bottom?bottom:tools,null)}
-    syncMarkers();document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;saveBarLayout()}
+    syncMarkers();document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;updateMoveBtns();saveBarLayout()}
   [tools,bottom].forEach(c=>{c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
-  applyBarLayout();
+  applyBarLayout();updateMoveBtns();
 })();
 $("#xfer").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)transfer(+b.dataset.x,b.dataset.all==="1",null,b.dataset.par==="1")});
 /* podpis przycisków „równolegle”: aktualne przesunięcie C względem A i B */
@@ -23105,6 +23115,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.52",_L("Każdy pasek narzędzi (Widok, Przewijanie, Różnice, Szukaj) ma teraz przycisk „⬇ pod okna” / „⬆ na górę” — jednym kliknięciem przenosisz pasek pod okna albo z powrotem, bez przeciągania. Pod oknami może być dowolnie wiele pasków, wg upodobań. Przeciąganie uchwytu ⠿ nadal zmienia kolejność. Układ jest zapamiętywany.")],
   ["2.51",_L("Paski narzędzi Widok, Przewijanie, Różnice i Szukaj można teraz przestawiać myszą: przeciągając uchwyt ⠿ w pasku zmieniasz ich kolejność, a upuszczając je w obszarze pod oknami przenosisz pasek pod okna. Układ jest zapamiętywany.")],
   ["2.50",_L("Panele „Zaznaczenie” i „Inspektor” (gdy są na dole, przy 3 oknach) można zamienić miejscami, przeciągając uchwyt ⠿ w nagłówku panelu myszą. Kolejność jest zapamiętywana.")],
   ["2.49",_L("Inspektor danych domyślnie ustawia się sam wg liczby otwartych okien: przy 3 oknach jest na dole, przy 1–2 oknach z prawej strony. Przełącznik w nagłówku inspektora cyklicznie zmienia tryb: Auto → Na dole → Z prawej (wybór zapamiętywany).")],
