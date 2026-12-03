@@ -400,6 +400,9 @@ tr.grp td{background:var(--panel2);color:var(--muted);font-size:11px;letter-spac
 .algs{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--fg)}
 .infob span{font-family:var(--mono);color:var(--accent)}
 #admB.hot{color:var(--pend);border-color:var(--pend);font-weight:700}
+#acAdmin.hot{color:var(--pend);border-color:var(--pend);font-weight:700}
+#authB.adminhot{position:relative}
+#authB.adminhot::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--pend);border:1.5px solid var(--panel)}
 .modal{position:fixed;inset:0;z-index:30;background:rgba(10,12,16,.55);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .mbox{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .mhead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
@@ -759,7 +762,7 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
 </style>
 
 <header class="bar">
-  <div class="brand"><h1>Diff<span>Hex</span></h1><small>edytor i porównywarka plików binarnych</small><button type="button" class="infob" id="infoB" title="Możliwości edytora i historia wersji">ⓘ O programie <span id="verTag"></span></button><button type="button" class="infob" id="colB" title="Co oznaczają kolory w oknach hex i statusy przy przenoszeniu zmian">🎨 Kolory</button><button type="button" class="infob" id="themeB" title="Motyw kolorów: jasny, ciemny albo taki jak w systemie – kliknij, aby przełączyć">🌓 Auto</button><label class="chk" id="autoBarLockL" title="Zablokuj ukrywanie górnej belki – menu zostaje stale widoczne i nie chowa się przy najeździe na okna."><input type="checkbox" id="autoBarLock">⤒ Nie chowaj belki</label><button type="button" class="infob tourhb" id="tourB" title="Krótki przewodnik po funkcjach programu – krok po kroku, ok. minuty">🎓 Samouczek</button><button type="button" class="scrb" id="scrB" title="Skrypty – automatyczne operacje na pliku (wypełnianie, zamiana bajtów, sumy kontrolne…), zapisywane pod nazwą; AI może je napisać z opisu.">⚙ Skrypty</button><button type="button" class="scrb" id="idB" title="Szuka w aktywnym oknie numerów oprogramowania, części i typu sterownika zapisanych jako tekst; AI może ocenić, z jakiego sterownika jest plik.">🔎 Identyfikatory</button><button type="button" class="scrb" id="mapB" title="Wykrywa mapy / tablice 2D w pliku i rysuje je w kolorze; porównuje okna A/B/C i pokazuje różnice. Możesz wczytać plik A2L, żeby mapy miały nazwy, osie i jednostki.">🗺 Mapy</button><button type="button" class="scrb" id="projH" title="Zapisane projekty zmian (A→B z kontekstem) – wybierz projekt i nanieś zmiany na plik w aktywnym oknie bez plików A i B.">📂 Projekty</button><button type="button" class="scrb" id="ctxTopB" title="Przenosi zmiany A→B na plik docelowy C szukając ich po kontekście; gdy kontekstu brak, a pliki są wyrównane – wg offsetów lub masek. Po naniesieniu pokazuje, ile bajtów trafiło do C.">🔀 Przenieś wg kontekstu</button><button type="button" class="authb" id="authB" title="Logowanie – skrypty zapisane na koncie">Zaloguj się</button><button type="button" class="scrb msgb" id="msgB" hidden title="Wiadomości od administratora">✉ Wiadomości<span class="msgn" id="msgN"></span></button><button type="button" class="scrb" id="fbB" title="Napisz do administratora: pomysł na nową funkcję, zgłoszenie błędu albo inna uwaga.">💡 Sugestia</button><span class="tgdock" id="tgDock" aria-label="Zwinięte paski narzędzi"></span><button type="button" class="infob" id="admB" hidden title="Zarządzanie użytkownikami">🛡 Panel administratora</button></div>
+  <div class="brand"><h1>Diff<span>Hex</span></h1><small>edytor plików binarnych</small><button type="button" class="infob" id="infoB" title="Możliwości edytora i historia wersji">ⓘ O programie <span id="verTag"></span></button><button type="button" class="infob" id="colB" title="Co oznaczają kolory w oknach hex i statusy przy przenoszeniu zmian">🎨 Kolory</button><button type="button" class="infob" id="themeB" title="Motyw kolorów: jasny, ciemny albo taki jak w systemie – kliknij, aby przełączyć">🌓 Auto</button><label class="chk" id="autoBarLockL" title="Zablokuj ukrywanie górnej belki – menu zostaje stale widoczne i nie chowa się przy najeździe na okna."><input type="checkbox" id="autoBarLock">⤒ Nie chowaj belki</label><button type="button" class="infob tourhb" id="tourB" title="Krótki przewodnik po funkcjach programu – krok po kroku, ok. minuty">🎓 Samouczek</button><button type="button" class="scrb" id="scrB" title="Skrypty – automatyczne operacje na pliku (wypełnianie, zamiana bajtów, sumy kontrolne…), zapisywane pod nazwą; AI może je napisać z opisu.">⚙ Skrypty</button><button type="button" class="scrb" id="idB" title="Szuka w aktywnym oknie numerów oprogramowania, części i typu sterownika zapisanych jako tekst; AI może ocenić, z jakiego sterownika jest plik.">🔎 Identyfikatory</button><button type="button" class="scrb" id="mapB" title="Wykrywa mapy / tablice 2D w pliku i rysuje je w kolorze; porównuje okna A/B/C i pokazuje różnice. Możesz wczytać plik A2L, żeby mapy miały nazwy, osie i jednostki.">🗺 Mapy</button><button type="button" class="scrb" id="projH" title="Zapisane projekty zmian (A→B z kontekstem) – wybierz projekt i nanieś zmiany na plik w aktywnym oknie bez plików A i B.">📂 Projekty</button><button type="button" class="scrb" id="ctxTopB" title="Przenosi zmiany A→B na plik docelowy C szukając ich po kontekście; gdy kontekstu brak, a pliki są wyrównane – wg offsetów lub masek. Po naniesieniu pokazuje, ile bajtów trafiło do C.">🔀 Przenieś wg kontekstu</button><button type="button" class="authb" id="authB" title="Logowanie – skrypty zapisane na koncie">Zaloguj się</button><button type="button" class="scrb msgb" id="msgB" hidden title="Wiadomości od administratora">✉ Wiadomości<span class="msgn" id="msgN"></span></button><button type="button" class="scrb" id="fbB" title="Napisz do administratora: pomysł na nową funkcję, zgłoszenie błędu albo inna uwaga.">💡 Sugestia</button><span class="tgdock" id="tgDock" aria-label="Zwinięte paski narzędzi"></span><button type="button" class="infob" id="admB" hidden title="Zarządzanie użytkownikami">🛡 Panel administratora</button></div>
   <div class="tools" id="tools">
     <div class="tg" data-grp="view"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Widok">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: widoczne okna i układ">Widok</button><div class="tgb">
     <div class="seg" id="winSeg" role="group" aria-label="Widoczne okna"><span class="seglbl">Okna:</span><button type="button" data-win="a" aria-pressed="false" title="Tylko okno A – zwykły edytor hex">A</button><button type="button" data-win="ab" aria-pressed="false" title="Okna A i B – porównanie">A + B</button><button type="button" data-win="ac" aria-pressed="false" title="Okno A i docelowe C">A + C</button><button type="button" data-win="abc" aria-pressed="false" title="Wszystkie okna: A, B i docelowe C">A + B + C</button></div>
@@ -1157,6 +1160,14 @@ checksum(&quot;SUM16&quot;, 0x0000, 0x7FFD, 0x7FFE)</code><button type="button" 
         <button type="button" class="primary" id="ctxApply">Nanieś zaznaczone do C</button>
       </div>
       <div class="ctxcfoot" id="ctxCFoot"><span style="flex:1"></span><button type="button" id="ctxCNo">Anuluj</button><button type="button" class="primary" id="ctxCYes">OK – przenieś</button></div>
+    </div>
+  </div>
+</div>
+<div class="modal" id="nuAlertM" hidden role="alertdialog" aria-modal="true" aria-labelledby="nuAlertT" aria-describedby="nuAlertQ">
+  <div class="mbox">
+    <div class="mhead"><h2 id="nuAlertT">🆕 Nowy użytkownik</h2></div>
+    <div class="mbody"><p id="nuAlertQ"></p>
+      <div class="clrfoot"><span style="flex:1"></span><button type="button" id="nuAlertX">OK</button><button type="button" class="primary" id="nuAlertGo">🛡 Otwórz panel administratora</button></div>
     </div>
   </div>
 </div>
@@ -19540,15 +19551,19 @@ tgApply();
   const tools=$("#tools"),bottom=$("#toolsBottom"),tgAllBtn=$("#tgAll");
   let dragBar=null;
   const barsIn=c=>[...c.querySelectorAll(":scope > .tg[data-grp]")];
-  function moveBar(bar,container,beforeEl){container.insertBefore(bar,beforeEl||(container===tools?tgAllBtn:null))}
+  function moveBar(bar,container,beforeEl){let ref=beforeEl;if(!ref&&container===tools&&tgAllBtn.parentNode===tools)ref=tgAllBtn;container.insertBefore(bar,ref||null)}
   /* kotwice systemu dokowania (komentarze) muszą odpowiadać aktualnej kolejności pasków,
      inaczej zwinięcie/rozwinięcie przywróciłoby stary układ */
   function syncMarkers(){[tools,bottom].forEach(c=>barsIn(c).forEach(bar=>{const m=tgHome.get(bar);if(m)bar.before(m)}))}
+  /* gdy wszystkie paski są na dole, przycisk „Zwiń wszystko” też idzie na dół */
+  function placeTgAll(){const topN=barsIn(tools).length,botN=barsIn(bottom).length;
+    if(topN===0&&botN>0)bottom.appendChild(tgAllBtn);else if(tgAllBtn.parentNode!==tools)tools.appendChild(tgAllBtn);
+    tgAllBtn.before(tgAllHome);tools.hidden=!tools.children.length}
+  function afterChange(){syncMarkers();placeTgAll();bottom.hidden=!barsIn(bottom).length;updateMoveBtns()}
   function saveBarLayout(){savePref("barLayout",{top:barsIn(tools).map(t=>t.dataset.grp),bottom:barsIn(bottom).map(t=>t.dataset.grp)})}
   function applyBarLayout(){const lay=prefs.barLayout;if(!lay||!Array.isArray(lay.bottom))return;
     (lay.bottom||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,bottom,null)});
-    (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,tools,tgAllBtn)});
-    syncMarkers();bottom.hidden=!barsIn(bottom).length;}
+    (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,tools,null)});}
   document.querySelectorAll("#tools .tg-grip,.toolsbottom .tg-grip").forEach(h=>{
     h.addEventListener("dragstart",e=>{dragBar=h.closest(".tg[data-grp]");if(dragBar){dragBar.classList.add("tgdragsrc");document.body.classList.add("bardrag")}e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","bar")}catch(_){}});
     h.addEventListener("dragend",()=>{if(dragBar)dragBar.classList.remove("tgdragsrc");document.body.classList.remove("bardrag");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));dragBar=null});
@@ -19558,15 +19573,15 @@ tgApply();
   [...tools.querySelectorAll(":scope > .tg[data-grp]"),...bottom.querySelectorAll(":scope > .tg[data-grp]")].forEach(bar=>{
     const grip=bar.querySelector(".tg-grip"),b=document.createElement("button");b.type="button";b.className="tg-move";
     grip?grip.after(b):bar.prepend(b);
-    b.addEventListener("click",()=>{const atBottom=bar.parentNode===bottom;moveBar(bar,atBottom?tools:bottom,null);syncMarkers();bottom.hidden=!barsIn(bottom).length;updateMoveBtns();saveBarLayout()});
+    b.addEventListener("click",()=>{const atBottom=bar.parentNode===bottom;moveBar(bar,atBottom?tools:bottom,null);afterChange();saveBarLayout()});
   });
   function onOver(e){if(!dragBar)return;e.preventDefault();e.dataTransfer.dropEffect="move";const bar=e.target.closest(".tg[data-grp]");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));if(bar&&bar!==dragBar)bar.classList.add("tgover")}
   function onDrop(e){if(!dragBar)return;e.preventDefault();const bar=e.target.closest(".tg[data-grp]");
     if(bar&&bar!==dragBar){const r=bar.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;moveBar(dragBar,bar.parentNode,after?bar.nextElementSibling:bar)}
     else{moveBar(dragBar,e.currentTarget===bottom?bottom:tools,null)}
-    syncMarkers();document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;updateMoveBtns();saveBarLayout()}
+    document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));afterChange();saveBarLayout()}
   [tools,bottom].forEach(c=>{c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
-  applyBarLayout();updateMoveBtns();
+  applyBarLayout();afterChange();
 })();
 $("#xfer").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)transfer(+b.dataset.x,b.dataset.all==="1",null,b.dataset.par==="1")});
 /* podpis przycisków „równolegle”: aktualne przesunięcie C względem A i B */
@@ -20286,7 +20301,7 @@ async function syncPublic(n,text,pub,note){const ref=fbDb.collection("public").d
   else if(scriptPub[n])await ref.delete();}
 function authUi(){aiUi();saveUi();guestUi();if(booted)updateAll();try{if(!cloud)msgList=[];msgBadge()}catch(_){}
   const b=$("#authB");b.classList.toggle("on",!!cloud);b.textContent=cloud?"👤 "+cloud.email:_L("Zaloguj się");
-  $("#admB").hidden=!isAdminNow();$("#acAdmin").hidden=!isAdminNow();
+  $("#admB").hidden=true;$("#acAdmin").hidden=!isAdminNow();   // panel administratora dostępny z menu konta
   $("#authOut").hidden=!!cloud;$("#authIn").hidden=!cloud;
   if(cloud){const u=fbAuth.currentUser;$("#acEmail").textContent=cloud.email;
     $("#acRole").innerHTML=isSuper(u)?_L('<span class="pill adm">administrator główny</span>'):me&&me.role==="admin"?_L('<span class="pill adm">administrator</span>'):_L('<span class="pill">użytkownik</span>');
@@ -23115,6 +23130,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.53",_L("Panel administratora przeniesiony do menu konta (przycisk z e-mailem u góry) — nie zajmuje już miejsca w górnym pasku; przy nowych kontach / sugestiach menu konta ma kropkę i licznik. Po rejestracji nowego użytkownika administratorowi wyskakuje monit (okno) z możliwością otwarcia panelu. Nazwa w nagłówku skrócona do „edytor plików binarnych”. Gdy wszystkie paski narzędzi są pod oknami, przycisk „Zwiń wszystko” też jest na dole.")],
   ["2.52",_L("Każdy pasek narzędzi (Widok, Przewijanie, Różnice, Szukaj) ma teraz przycisk „⬇ pod okna” / „⬆ na górę” — jednym kliknięciem przenosisz pasek pod okna albo z powrotem, bez przeciągania. Pod oknami może być dowolnie wiele pasków, wg upodobań. Przeciąganie uchwytu ⠿ nadal zmienia kolejność. Układ jest zapamiętywany.")],
   ["2.51",_L("Paski narzędzi Widok, Przewijanie, Różnice i Szukaj można teraz przestawiać myszą: przeciągając uchwyt ⠿ w pasku zmieniasz ich kolejność, a upuszczając je w obszarze pod oknami przenosisz pasek pod okna. Układ jest zapamiętywany.")],
   ["2.50",_L("Panele „Zaznaczenie” i „Inspektor” (gdy są na dole, przy 3 oknach) można zamienić miejscami, przeciągając uchwyt ⠿ w nagłówku panelu myszą. Kolejność jest zapamiętywana.")],
@@ -23454,10 +23470,13 @@ $("#fbList").addEventListener("click",async e=>{const b=e.target.closest("[data-
     renderFeedback()}catch(x){toast(_L("Operacja nieudana: ")+aerr(x))}});
 let fbNewN=0;
 const plN=(n,a,b,c)=>LANG==="en"?(n===1?a:c):n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c;
-function admBadge(){const b=$("#admB");if(!b)return;const p=[];
+function admBadge(){const p=[];
   if(nuList.length)p.push(`${nuList.length} ${plN(nuList.length,_L("nowe konto"),_L("nowe konta"),_L("nowych kont"))}`);
   if(fbNewN)p.push(`${fbNewN} ${plN(fbNewN,_L("sugestia"),_L("sugestie"),_L("sugestii"))}`);
-  b.textContent=p.length?_L`🛡 Panel administratora (${p.join(", ")})`:_L("🛡 Panel administratora");b.classList.toggle("hot",p.length>0)}
+  const txt=p.length?_L`🛡 Panel administratora (${p.join(", ")})`:_L("🛡 Panel administratora");
+  const b=$("#admB");if(b){b.textContent=txt;b.classList.toggle("hot",p.length>0)}
+  const ac=$("#acAdmin");if(ac){ac.textContent=txt;ac.classList.toggle("hot",p.length>0)}
+  const ab=$("#authB");if(ab)ab.classList.toggle("adminhot",p.length>0&&isAdminNow())}
 async function countNewFeedback(){if(!isAdminNow()||!fbDb)return;try{const q=await fbDb.collection("feedback").where("status","==","new").get();fbNewN=q.size;admBadge()}catch(_){}}
 /* panel administratora: powiadomienia o nowych kontach */
 let nuUnsub=null,nuSeenMs=0,nuList=[],nuFirst=true;
@@ -23477,7 +23496,7 @@ async function watchNewUsers(){stopNewUsers();if(!isAdminNow()||!fbDb)return;
     const fresh=added.filter(u=>!(cloud&&u.id===cloud.uid));
     if(nuFirst){if(nuList.length)toast(_L`🆕 Od ostatniego przejrzenia: ${nuList.length} ${plN(nuList.length,_L("nowe konto"),_L("nowe konta"),_L("nowych kont"))} – zobacz w panelu administratora.`)}
     else if(fresh.length){const t=fresh.length===1?_L`🆕 Nowe konto: ${fresh[0].email||fresh[0].name||fresh[0].id}`:_L`🆕 ${fresh.length} nowe konta: ${fresh.map(u=>u.email).join(", ")}`;
-      toast(t);
+      toast(t);nuAlert(fresh);
       if(nuNotifOn()&&"Notification"in window&&Notification.permission==="granted"){try{const n=new Notification(_L("DiffHex – nowe konto"),{body:fresh.map(u=>(u.email||"")+(u.name?` (${u.name})`:"")).join("\n"),tag:"hexdiff-nu"});n.onclick=()=>{focus();openAdm();n.close()}}catch(_){}}
       if(!$("#admM").hidden)loadUsers()}
     nuFirst=false;admBadge();renderNewUsers()},e=>console.warn("nowe konta:",e))}
@@ -23497,6 +23516,15 @@ $("#nuNotif").addEventListener("change",async e=>{const on=e.target.checked;
     if(p!=="granted"){toast(_L("Powiadomienia są zablokowane w przeglądarce – zezwól na nie w ustawieniach strony."));e.target.checked=false;return}}
   try{localStorage.setItem("hexdiff.nuNotif",on?"1":"0")}catch(_){}
   toast(on?_L("Powiadomienia systemowe o nowych kontach włączone (działają, gdy DiffHex jest otwarty)."):_L("Powiadomienia systemowe wyłączone."))});
+
+/* monit (okno) dla admina, gdy ktoś się zarejestruje */
+function nuAlert(fresh){const q=$("#nuAlertQ");if(!q||!fresh||!fresh.length)return;
+  const names=fresh.map(u=>u.email||u.name||u.id).join(", ");
+  q.innerHTML=fresh.length===1?_L`Zarejestrował się nowy użytkownik: <b>${esc(names)}</b>.`:_L`Zarejestrowało się ${fresh.length} nowych użytkowników: <b>${esc(names)}</b>.`;
+  $("#nuAlertM").hidden=false;$("#nuAlertGo").focus({preventScroll:true})}
+$("#nuAlertX").addEventListener("click",()=>{$("#nuAlertM").hidden=true});
+$("#nuAlertGo").addEventListener("click",()=>{$("#nuAlertM").hidden=true;openAdm()});
+$("#nuAlertM").addEventListener("keydown",e=>{if(e.key==="Escape")$("#nuAlertM").hidden=true});
 
 /* ---------- nowy, pusty plik w oknie ---------- */
 let newP=null,newFocus=null;
