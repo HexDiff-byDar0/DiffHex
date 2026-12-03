@@ -19537,15 +19537,15 @@ tgApply();
   const tools=$("#tools"),bottom=$("#toolsBottom"),tgAllBtn=$("#tgAll");
   let dragBar=null;
   const barsIn=c=>[...c.querySelectorAll(":scope > .tg[data-grp]")];
-  function moveBar(bar,container,beforeEl){
-    container.insertBefore(bar,beforeEl||(container===tools?tgAllBtn:null));
-    const m=tgHome.get(bar);if(m)bar.before(m);   // kotwica systemu dokowania wędruje razem z paskiem
-  }
+  function moveBar(bar,container,beforeEl){container.insertBefore(bar,beforeEl||(container===tools?tgAllBtn:null))}
+  /* kotwice systemu dokowania (komentarze) muszą odpowiadać aktualnej kolejności pasków,
+     inaczej zwinięcie/rozwinięcie przywróciłoby stary układ */
+  function syncMarkers(){[tools,bottom].forEach(c=>barsIn(c).forEach(bar=>{const m=tgHome.get(bar);if(m)bar.before(m)}))}
   function saveBarLayout(){savePref("barLayout",{top:barsIn(tools).map(t=>t.dataset.grp),bottom:barsIn(bottom).map(t=>t.dataset.grp)})}
   function applyBarLayout(){const lay=prefs.barLayout;if(!lay||!Array.isArray(lay.bottom))return;
     (lay.bottom||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,bottom,null)});
     (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,tools,tgAllBtn)});
-    bottom.hidden=!barsIn(bottom).length;}
+    syncMarkers();bottom.hidden=!barsIn(bottom).length;}
   document.querySelectorAll("#tools .tg-grip,.toolsbottom .tg-grip").forEach(h=>{
     h.addEventListener("dragstart",e=>{dragBar=h.closest(".tg[data-grp]");if(dragBar){dragBar.classList.add("tgdragsrc");document.body.classList.add("bardrag")}e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","bar")}catch(_){}});
     h.addEventListener("dragend",()=>{if(dragBar)dragBar.classList.remove("tgdragsrc");document.body.classList.remove("bardrag");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));dragBar=null});
@@ -19554,7 +19554,7 @@ tgApply();
   function onDrop(e){if(!dragBar)return;e.preventDefault();const bar=e.target.closest(".tg[data-grp]");
     if(bar&&bar!==dragBar){const r=bar.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;moveBar(dragBar,bar.parentNode,after?bar.nextElementSibling:bar)}
     else{moveBar(dragBar,e.currentTarget===bottom?bottom:tools,null)}
-    document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;saveBarLayout()}
+    syncMarkers();document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;saveBarLayout()}
   [tools,bottom].forEach(c=>{c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
   applyBarLayout();
 })();
