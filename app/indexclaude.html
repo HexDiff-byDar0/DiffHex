@@ -818,7 +818,7 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
     <div class="note">Kliknij wartość, żeby ją skopiować. <b>⌕</b> szuka tej wartości w aktywnym pliku (BE, potem LE) – tak znajdziesz, gdzie zapisana jest suma kontrolna.</div>
   </div>
   <div class="card" id="inspCard">
-    <div class="chead"><h2>Inspektor</h2><span class="range" id="insAt"></span><button type="button" class="linkb inspposb" id="insPos" title="Przełącz położenie inspektora: pod oknami albo z prawej strony okien">⇥ z prawej</button></div>
+    <div class="chead"><h2>Inspektor</h2><span class="range" id="insAt"></span><button type="button" class="linkb inspposb" id="insPos" title="Położenie inspektora: Auto (3 okna → na dole, 1–2 okna → z prawej), Na dole lub Z prawej. Kliknij, aby zmienić.">📐 auto</div>
     <div class="tbl"><table id="ins"></table></div>
   </div>
   <div class="card" id="diffCard">
@@ -19148,16 +19148,18 @@ function layout(){
   panes.forEach(p=>p.el.classList.toggle("active",p.i===act));
   applyInspPos();
 }
-let inspPos=prefs.inspPos==="right"?"right":"bottom";
+let inspPos=["auto","bottom","right"].includes(prefs.inspPos)?prefs.inspPos:"auto";
 function applyInspPos(){
   const work=$("#work"),insp=$("#inspCard"),an=$(".analysis"),btn=$("#insPos");
   if(!insp||!an)return;
-  const right=inspPos==="right"&&!work.classList.contains("solo");
+  const n=panes.filter(shown).length;
+  const wantRight=inspPos==="right"||(inspPos==="auto"&&n<=2);   // auto: 3 okna → dół, 1–2 okna → prawa
+  const right=wantRight&&!work.classList.contains("solo");       // w trybie jednego okna analysis jest już z prawej
   if(right){if(insp.parentNode!==work)work.appendChild(insp);work.classList.add("inspright")}
   else{work.classList.remove("inspright");if(insp.parentNode!==an){const d=$("#diffCard");(d&&d.parentNode===an)?an.insertBefore(insp,d):an.appendChild(insp)}}
-  if(btn)btn.textContent=inspPos==="right"?"⤓ na dole":"⇥ z prawej";
+  if(btn)btn.textContent=inspPos==="auto"?"📐 auto":inspPos==="right"?"⇥ z prawej":"⤓ na dole";
 }
-$("#insPos").addEventListener("click",()=>{inspPos=inspPos==="right"?"bottom":"right";savePref("inspPos",inspPos);applyInspPos()});
+$("#insPos").addEventListener("click",()=>{inspPos=inspPos==="auto"?"bottom":inspPos==="bottom"?"right":"auto";savePref("inspPos",inspPos);applyInspPos()});
 
 /* zachowanie otwartych plików przy przeładowaniu strony (zmiana języka) – IndexedDB, tylko na czas jednego przeładowania */
 function stashDb(){return new Promise((res,rej)=>{const q=indexedDB.open("hexdiff-stash",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
@@ -23044,6 +23046,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.49",_L("Inspektor danych domyślnie ustawia się sam wg liczby otwartych okien: przy 3 oknach jest na dole, przy 1–2 oknach z prawej strony. Przełącznik w nagłówku inspektora cyklicznie zmienia tryb: Auto → Na dole → Z prawej (wybór zapamiętywany).")],
   ["2.48",_L("„Pasek zmian” (poziomy pasek różnic nad oknami) został usunięty z widoku. Inspektor danych można teraz ustawić w wybranym miejscu: pod oknami albo z prawej strony — przełącznikiem „⇥ z prawej / ⤓ na dole” w nagłówku inspektora (wybór jest zapamiętywany).")],
   ["2.47",_L("„⚙ Więcej opcji / zapis projektu…” (z szybkiego dialogu) pokazuje teraz kompaktowy widok okna: tylko opis, źródło zmian i zapis projektu, z wkomponowanymi przyciskami „OK – przenieś” i „Anuluj” — bez zaawansowanych ustawień i tabeli wyników. Pełne okno ze wszystkimi ustawieniami nadal otwierasz przyciskiem „🔍 Przenieś wg kontekstu…” w panelu C.")],
   ["2.46",_L("Przycisk „Przenieś wg kontekstu” w górnym pasku działa teraz szybko: pyta tylko „Przenieść zmiany z B względem A do okna C?”, a po OK od razu to wykonuje i pokazuje, ile bajtów zmieniono w pliku docelowym i czym dopasowano (kontekst / offset / maska). Zakłada, że wczytałeś właściwe pliki. Jest przycisk „💾 Zapisz jako projekt…” oraz „⚙ Więcej opcji…”, które otwierają pełne okno. Pełne okno (z panelu C) działa jak dotąd.")],
