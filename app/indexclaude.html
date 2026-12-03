@@ -723,6 +723,9 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
 ::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion:reduce){button,label.btn,input,textarea,select{transition:none}}
 .oknote{border-left:3px solid var(--ok);background:var(--ok-bg);color:var(--fg);border-radius:6px;padding:8px 10px!important;margin:6px 0}
+.ctxcfoot{display:none;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#ctxM.compact .ctxtunerow,#ctxM.compact .ctxtuneout,#ctxM.compact .ctxset,#ctxM.compact .ctxsumw,#ctxM.compact .ctxtbl,#ctxM.compact .ctxai,#ctxM.compact .ctxfoot,#ctxM.compact #ctxNoC{display:none!important}
+#ctxM.compact .ctxcfoot{display:flex}
 </style>
 
 <header class="bar">
@@ -1121,6 +1124,7 @@ checksum(&quot;SUM16&quot;, 0x0000, 0x7FFD, 0x7FFE)</code><button type="button" 
         <span class="sp"></span>
         <button type="button" class="primary" id="ctxApply">Nanieś zaznaczone do C</button>
       </div>
+      <div class="ctxcfoot" id="ctxCFoot"><span style="flex:1"></span><button type="button" id="ctxCNo">Anuluj</button><button type="button" class="primary" id="ctxCYes">OK – przenieś</button></div>
     </div>
   </div>
 </div>
@@ -21427,7 +21431,7 @@ function openCtx(){
   else{ctxSrcUi();ctxRender()}
   $("#ctxX").focus({preventScroll:true});
 }
-function closeCtx(){$("#ctxM").hidden=true;if(ctxFocus&&ctxFocus.focus)ctxFocus.focus({preventScroll:true})}
+function closeCtx(){$("#ctxM").hidden=true;$("#ctxM").classList.remove("compact");if(ctxFocus&&ctxFocus.focus)ctxFocus.focus({preventScroll:true})}
 function ctxApply(){
   clearMarks();ctxLastApply=null;
   const C=ctxTgt(),sel=ctxRes.filter(r=>r.on&&r.t>=0);
@@ -21908,8 +21912,24 @@ $("#modM").addEventListener("click",e=>{if(e.target.id==="modM"){closeMod();retu
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modM").hidden){e.stopPropagation();closeMod()}},true);
 /* „Przenieś wg kontekstu” (górny pasek i przycisk w panelu C) zawsze otwiera okno
    w stanie startowym (puste), nawet po wcześniejszym użyciu Projektów albo tej funkcji */
-function ctxOpenFresh(){ctxProj=null;ctxMode="ab";ctxTgtI=2;ctxRes=[];ctxSig="";ctxHideDone=false;ctxApplied.clear();ctxAiHints.clear();const d=$("#ctxDone");if(d)d.hidden=true;openCtx()}
+function ctxOpenFresh(){ctxProj=null;ctxMode="ab";ctxTgtI=2;ctxRes=[];ctxSig="";ctxHideDone=false;ctxApplied.clear();ctxAiHints.clear();const d=$("#ctxDone");if(d)d.hidden=true;$("#ctxM").classList.remove("compact");openCtx()}
+/* „Więcej opcji / zapis projektu…” – kompaktowy widok okna: tylko opis, źródło zmian i zapis
+   projektu, z wkomponowanymi przyciskami „OK – przenieś” i „Anuluj”. */
+function ctxOpenCompact(){ctxProj=null;ctxMode="ab";ctxTgtI=2;ctxRes=[];ctxSig="";ctxHideDone=false;ctxApplied.clear();ctxAiHints.clear();const d=$("#ctxDone");if(d)d.hidden=true;$("#ctxM").classList.add("compact");openCtx()}
 $("#ctxB").addEventListener("click",ctxOpenFresh);
+/* wspólny rdzeń: analizuje bieżące źródło, zaznacza pewne i nanosi; zwraca status */
+function ctxRunAndApply(){
+  const C=ctxTgt();
+  if(ctxMode==="ab"&&!haveAB())return{err:_L("Wczytaj pliki A i B.")};
+  if(ctxMode==="proj"&&!ctxProj)return{err:_L("Wybierz projekt.")};
+  if(!C.data.length)return{err:_L`Wczytaj plik do okna ${C.tag}.`};
+  ctxRes=[];ctxSig="";ctxHideDone=false;ctxApplied.clear();ctxAiHints.clear();
+  ctxAnalyze();
+  ctxRes.forEach(r=>{if(r.t>=0&&["ok","nb","man"].includes(r.st))r.on=true});
+  if(!ctxRes.filter(r=>r.on&&r.t>=0).length)return{none:true};
+  const s=ctxApply();
+  return s?{ok:true,s}:{oob:true};
+}
 /* Górny przycisk: szybki dialog – pyta i po OK od razu przenosi B→A do C, pokazuje ile bajtów. */
 function ctxQuickOpen(){
   $("#ctxQQ").hidden=false;$("#ctxQDone").hidden=true;
@@ -21924,16 +21944,12 @@ function ctxQuickResult(html,ok){
   $("#ctxQSave").hidden=false;$("#ctxQClose").hidden=false;$("#ctxQClose").focus({preventScroll:true});
 }
 function ctxQuickRun(){
-  if(!haveAB()){toast(_L("Wczytaj pliki A i B."));return}
-  if(!panes[2].data.length){toast(_L("Wczytaj plik do okna C."));return}
-  ctxProj=null;ctxMode="ab";ctxTgtI=2;ctxRes=[];ctxSig="";ctxHideDone=false;ctxApplied.clear();ctxAiHints.clear();
-  ctxAnalyze();
-  ctxRes.forEach(r=>{if(r.t>=0&&["ok","nb","man"].includes(r.st))r.on=true});
-  const k=ctxRes.filter(r=>r.on&&r.t>=0).length;
-  if(!k){ctxQuickResult(_L`Nie udało się automatycznie dopasować żadnej zmiany do <b>C</b>. Otwórz „⚙ Więcej opcji”, by sprawdzić ręcznie.`,false);$("#ctxQMore").hidden=false;return}
-  const s=ctxApply();
-  if(!s){ctxQuickResult(_L`Nic nie naniesiono – adresy zmian wypadają poza koniec pliku <b>C</b>.`,false);return}
-  const extra=s.left?_L` Pozostało do sprawdzenia: ${s.left} – użyj „⚙ Więcej opcji”.`:"";
+  ctxProj=null;ctxMode="ab";ctxTgtI=2;
+  const r=ctxRunAndApply();
+  if(r.err){toast(r.err);return}
+  if(r.none){ctxQuickResult(_L`Nie udało się automatycznie dopasować żadnej zmiany do <b>C</b>. Otwórz „⚙ Więcej opcji”, by sprawdzić ręcznie.`,false);$("#ctxQMore").hidden=false;return}
+  if(r.oob){ctxQuickResult(_L`Nic nie naniesiono – adresy zmian wypadają poza koniec pliku <b>C</b>.`,false);return}
+  const s=r.s,extra=s.left?_L` Pozostało do sprawdzenia: ${s.left} – użyj „⚙ Więcej opcji”.`:"";
   ctxQuickResult(_L`✓ Zmieniono <b>${s.bytes} B</b> w oknie <b>C</b> (${s.count} zmian) – dopasowano ${s.how}.${s.moved?_L` ${s.moved} pod innym adresem niż w oryginale.`:""}${s.mkSkip?_L` Pominięto ${s.mkSkip} B w maskach.`:""}${extra} Cofniesz jednym „Cofnij” w panelu C – pamiętaj o sumie kontrolnej.`,true);
   if(s.left)$("#ctxQMore").hidden=false;
 }
@@ -21941,9 +21957,18 @@ $("#ctxTopB").addEventListener("click",ctxQuickOpen);
 $("#ctxQNo").addEventListener("click",ctxQuickClose);
 $("#ctxQClose").addEventListener("click",ctxQuickClose);
 $("#ctxQYes").addEventListener("click",ctxQuickRun);
-$("#ctxQMore").addEventListener("click",()=>{ctxQuickClose();ctxOpenFresh()});
-$("#ctxQSave").addEventListener("click",()=>{ctxQuickClose();ctxOpenFresh();setTimeout(()=>{const p=$("#projName");if(p){p.focus();p.select();p.scrollIntoView({block:"center"})}},60)});
+$("#ctxQMore").addEventListener("click",()=>{ctxQuickClose();ctxOpenCompact()});
+$("#ctxQSave").addEventListener("click",()=>{ctxQuickClose();ctxOpenCompact();setTimeout(()=>{const p=$("#projName");if(p){p.focus();p.select();p.scrollIntoView({block:"center"})}},60)});
 $("#ctxQuickM").addEventListener("keydown",e=>{if(e.key==="Escape")ctxQuickClose()});
+/* kompaktowe okno: Anuluj / OK – przenieś */
+$("#ctxCNo").addEventListener("click",closeCtx);
+$("#ctxCYes").addEventListener("click",()=>{
+  const r=ctxRunAndApply();
+  if(r.err){toast(r.err);return}
+  if(r.none){toast(_L("Nie udało się automatycznie dopasować żadnej zmiany. Otwórz pełne okno „🔍 Przenieś wg kontekstu…” w panelu C, by sprawdzić ręcznie."));return}
+  if(r.oob){toast(_L("Nic nie naniesiono – adresy zmian wypadają poza koniec pliku C."));return}
+  /* ctxApply ustawił już podsumowanie w #ctxDone; okno zostaje otwarte (można zapisać projekt albo zamknąć) */
+});
 $("#projOpenB").addEventListener("click",()=>{if(ctxProj){ctxMode="proj";ctxPickTgt()}openCtx()});
 $("#projH").addEventListener("click",()=>{if(ctxProj){ctxMode="proj";
   /* nie zmieniaj celu (ani nie wymuszaj ponownej analizy), jeśli dotychczasowy cel wciąż jest aktywny i ma plik – zostaje stan z ostatniego sprawdzania */
@@ -22996,6 +23021,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.47",_L("„⚙ Więcej opcji / zapis projektu…” (z szybkiego dialogu) pokazuje teraz kompaktowy widok okna: tylko opis, źródło zmian i zapis projektu, z wkomponowanymi przyciskami „OK – przenieś” i „Anuluj” — bez zaawansowanych ustawień i tabeli wyników. Pełne okno ze wszystkimi ustawieniami nadal otwierasz przyciskiem „🔍 Przenieś wg kontekstu…” w panelu C.")],
   ["2.46",_L("Przycisk „Przenieś wg kontekstu” w górnym pasku działa teraz szybko: pyta tylko „Przenieść zmiany z B względem A do okna C?”, a po OK od razu to wykonuje i pokazuje, ile bajtów zmieniono w pliku docelowym i czym dopasowano (kontekst / offset / maska). Zakłada, że wczytałeś właściwe pliki. Jest przycisk „💾 Zapisz jako projekt…” oraz „⚙ Więcej opcji…”, które otwierają pełne okno. Pełne okno (z panelu C) działa jak dotąd.")],
   ["2.45",_L("„Przenieś wg kontekstu” jest teraz osobnym przyciskiem w górnym pasku (jak „Mapy” czy „Projekty”). Okno zawsze otwiera się w stanie startowym i opisuje metodę dopasowania: najpierw wg kontekstu, a gdy go brak i pliki są wyrównane — wg offsetów lub masek. Po naniesieniu zmian pokazuje w oknie wyraźne podsumowanie: ile bajtów trafiło do pliku docelowego i czym zostały dopasowane (kontekst / offset / maska).")],
   ["2.44",_L("Dopasowanie po offsetach / maskach: gdy pliki są wyrównane (ten sam układ albo zgodny trend przesunięcia), dopasowania przybliżone leżące na właściwym offsecie są teraz oznaczane jako pewne „✓ wg offsetu” i od razu zaznaczone do naniesienia — nie trzeba ich potwierdzać ręcznie pojedynczo. Dzięki temu po „Szukaj dopasowań” wystarczy „Nanieś zaznaczone do C”. Działa z włączoną opcją „Dopasuj po offsetach / maskach”.")],
