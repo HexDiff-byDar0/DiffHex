@@ -228,6 +228,17 @@ body.resizing{cursor:col-resize;user-select:none}
 .draghandle:active{cursor:grabbing}
 .card.dragsrc{opacity:.5}
 .card.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
+/* przenoszenie pasków narzędzi (Widok/Przewijanie/Różnice/Szukaj) */
+.tg-grip{cursor:grab;color:var(--dim);font-size:13px;line-height:1;padding:0 2px;user-select:none;align-self:center;touch-action:none}
+.tg-grip:active{cursor:grabbing}
+.tg.tgdragsrc{opacity:.45}
+.tg.tgover{outline:2px dashed var(--accent);outline-offset:2px}
+.toolsbottom{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.toolsbottom:empty{display:none}
+.toolsbottom>.tg{border:1px solid var(--line);border-radius:6px;padding:4px 8px 4px 4px;background:var(--panel)}
+body.bardrag .toolsbottom{display:flex;min-height:40px;outline:2px dashed color-mix(in srgb,var(--accent) 55%,transparent);border-radius:8px;align-items:center;margin-bottom:12px}
+body.bardrag .toolsbottom:empty::before{content:"⬇ upuść pasek tutaj – pod oknami";color:var(--muted);font-size:12.5px;padding:8px 12px}
+body.bardrag #tools{outline:2px dashed color-mix(in srgb,var(--accent) 35%,transparent);outline-offset:4px;border-radius:8px}
 @media (min-width:1000px){
   .work.inspright:not(.solo){display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);gap:14px;align-items:start}
   .work.inspright:not(.solo)>.panes{grid-column:1;grid-row:1}
@@ -747,20 +758,20 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
 <header class="bar">
   <div class="brand"><h1>Diff<span>Hex</span></h1><small>edytor i porównywarka plików binarnych</small><button type="button" class="infob" id="infoB" title="Możliwości edytora i historia wersji">ⓘ O programie <span id="verTag"></span></button><button type="button" class="infob" id="colB" title="Co oznaczają kolory w oknach hex i statusy przy przenoszeniu zmian">🎨 Kolory</button><button type="button" class="infob" id="themeB" title="Motyw kolorów: jasny, ciemny albo taki jak w systemie – kliknij, aby przełączyć">🌓 Auto</button><label class="chk" id="autoBarLockL" title="Zablokuj ukrywanie górnej belki – menu zostaje stale widoczne i nie chowa się przy najeździe na okna."><input type="checkbox" id="autoBarLock">⤒ Nie chowaj belki</label><button type="button" class="infob tourhb" id="tourB" title="Krótki przewodnik po funkcjach programu – krok po kroku, ok. minuty">🎓 Samouczek</button><button type="button" class="scrb" id="scrB" title="Skrypty – automatyczne operacje na pliku (wypełnianie, zamiana bajtów, sumy kontrolne…), zapisywane pod nazwą; AI może je napisać z opisu.">⚙ Skrypty</button><button type="button" class="scrb" id="idB" title="Szuka w aktywnym oknie numerów oprogramowania, części i typu sterownika zapisanych jako tekst; AI może ocenić, z jakiego sterownika jest plik.">🔎 Identyfikatory</button><button type="button" class="scrb" id="mapB" title="Wykrywa mapy / tablice 2D w pliku i rysuje je w kolorze; porównuje okna A/B/C i pokazuje różnice. Możesz wczytać plik A2L, żeby mapy miały nazwy, osie i jednostki.">🗺 Mapy</button><button type="button" class="scrb" id="projH" title="Zapisane projekty zmian (A→B z kontekstem) – wybierz projekt i nanieś zmiany na plik w aktywnym oknie bez plików A i B.">📂 Projekty</button><button type="button" class="scrb" id="ctxTopB" title="Przenosi zmiany A→B na plik docelowy C szukając ich po kontekście; gdy kontekstu brak, a pliki są wyrównane – wg offsetów lub masek. Po naniesieniu pokazuje, ile bajtów trafiło do C.">🔀 Przenieś wg kontekstu</button><button type="button" class="authb" id="authB" title="Logowanie – skrypty zapisane na koncie">Zaloguj się</button><button type="button" class="scrb msgb" id="msgB" hidden title="Wiadomości od administratora">✉ Wiadomości<span class="msgn" id="msgN"></span></button><button type="button" class="scrb" id="fbB" title="Napisz do administratora: pomysł na nową funkcję, zgłoszenie błędu albo inna uwaga.">💡 Sugestia</button><span class="tgdock" id="tgDock" aria-label="Zwinięte paski narzędzi"></span><button type="button" class="infob" id="admB" hidden title="Zarządzanie użytkownikami">🛡 Panel administratora</button></div>
   <div class="tools" id="tools">
-    <div class="tg" data-grp="view"><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: widoczne okna i układ">Widok</button><div class="tgb">
+    <div class="tg" data-grp="view"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Widok">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: widoczne okna i układ">Widok</button><div class="tgb">
     <div class="seg" id="winSeg" role="group" aria-label="Widoczne okna"><span class="seglbl">Okna:</span><button type="button" data-win="a" aria-pressed="false" title="Tylko okno A – zwykły edytor hex">A</button><button type="button" data-win="ab" aria-pressed="false" title="Okna A i B – porównanie">A + B</button><button type="button" data-win="ac" aria-pressed="false" title="Okno A i docelowe C">A + C</button><button type="button" data-win="abc" aria-pressed="false" title="Wszystkie okna: A, B i docelowe C">A + B + C</button></div>
     <div class="seg" id="laySeg" role="group" aria-label="Układ okien"><span class="seglbl">Układ:</span><button type="button" data-lay="side" aria-pressed="true" title="Wszystkie okna obok siebie"><svg viewBox="0 0 16 12" aria-hidden="true"><rect x="1" y="1" width="6" height="10" rx="1"/><rect x="9" y="1" width="6" height="10" rx="1"/></svg>Obok siebie</button><button type="button" data-lay="stack" aria-pressed="false" title="Okna jedno pod drugim"><svg viewBox="0 0 16 12" aria-hidden="true"><rect x="1" y="1" width="14" height="4" rx="1"/><rect x="1" y="7" width="14" height="4" rx="1"/></svg>Jedno pod drugim</button><button type="button" data-lay="mix" aria-pressed="false" title="A i B obok siebie, docelowy C poniżej"><svg viewBox="0 0 16 12" aria-hidden="true"><rect x="1" y="1" width="6" height="4" rx="1"/><rect x="9" y="1" width="6" height="4" rx="1"/><rect x="1" y="7" width="14" height="4" rx="1"/></svg>A | B, C poniżej</button></div>
     </div></div>
-    <div class="tg" data-grp="scroll"><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: przewijanie okien i synchronizacja kursora">Przewijanie</button><div class="tgb">
+    <div class="tg" data-grp="scroll"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Przewijanie">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: przewijanie okien i synchronizacja kursora">Przewijanie</button><div class="tgb">
     <button type="button" class="lockb" id="lockB" aria-pressed="true" title="Przełącz: okna przewijają się razem albo każde niezależnie">🔒 Przewijanie razem</button><button type="button" class="lockb shift" id="lockOffB" hidden title="Zablokuj okna w obecnym położeniu – będą przewijać się razem z przesunięciem, które ustawiłeś">🔗 Zablokuj z przesunięciem</button><span class="lockinf" id="lockInf" hidden></span><button type="button" id="lockAlignB" hidden title="Usuń przesunięcie – okna na tym samym adresie">Wyrównaj</button><label class="chk" id="syncL" title="Kursor i zaznaczenie pod tym samym adresem we wszystkich oknach"><input type="checkbox" id="sync" checked> Synchronizuj kursor</label>
     </div></div>
-    <div class="tg" data-grp="diff"><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: przechodzenie między różnicami A|B">Różnice</button><div class="tgb">
+    <div class="tg" data-grp="diff"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Różnice">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: przechodzenie między różnicami A|B">Różnice</button><div class="tgb">
     <button id="prevDiff" type="button" class="dnavb" title="Poprzednia różnica (Shift+F3)">◂ Poprzednia różnica</button>
     <span class="dpos" id="dposTop"></span>
     <button id="nextDiff" type="button" class="dnavb" title="Następna różnica (F3)">Następna różnica ▸</button>
     <label class="chk" id="diffHLL" title="Kolorowanie różnic między plikami (A|B oraz „jak A / jak B / konflikt” w oknie C). Wyłączenie zostawia pliki wczytane, a okna pokazują czysty hex bez podświetlania różnic. Nie dotyczy zaznaczenia ani edytowanych bajtów."><input type="checkbox" id="diffHL" checked> Podświetlaj różnice</label>
     </div></div>
-    <div class="tg" data-grp="find"><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: skok pod adres, szukanie hex i tekstu">Szukaj</button><div class="tgb">
+    <div class="tg" data-grp="find"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Szukaj">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: skok pod adres, szukanie hex i tekstu">Szukaj</button><div class="tgb">
     <form id="gotoF"><input type="text" id="goto" placeholder="Adres hex, np. 1F40" aria-label="Idź do adresu"><button>Idź</button></form>
     <form id="findF"><input type="text" id="find" placeholder="Hex, np. DE AD BE EF" aria-label="Szukaj bajtów hex"><button>Szukaj hex</button></form>
     <form id="findTF"><input type="text" id="findT" placeholder="Tekst, np. v1.02" aria-label="Szukaj tekstu"><label class="chk ci" title="Rozróżniaj wielkie i małe litery"><input type="checkbox" id="findCase"> Aa</label><button>Szukaj tekst</button></form>
@@ -834,6 +845,7 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
   </div>
 </section>
 </div>
+<div class="toolsbottom" id="toolsBottom" aria-label="Paski narzędzi pod oknami"></div>
 
 <p class="help">
   Pliki otwierasz przyciskiem <b>Otwórz</b> albo upuszczając je na panel. A i B to porównywana para, C to plik docelowy, do którego przenosisz zmiany.
@@ -19520,6 +19532,32 @@ document.addEventListener("click",e=>{const h=e.target.closest(".tg[data-grp] .t
 $("#tgAll").addEventListener("click",()=>{const g=[...document.querySelectorAll(".tg[data-grp]")].map(t=>t.dataset.grp),all=g.every(k=>tgMin[k]);
   g.forEach(k=>tgMin[k]=!all);tgSave();tgApply()});
 tgApply();
+/* przenoszenie pasków narzędzi myszą: zmiana kolejności oraz przeniesienie pod okna */
+(function(){
+  const tools=$("#tools"),bottom=$("#toolsBottom"),tgAllBtn=$("#tgAll");
+  let dragBar=null;
+  const barsIn=c=>[...c.querySelectorAll(":scope > .tg[data-grp]")];
+  function moveBar(bar,container,beforeEl){
+    container.insertBefore(bar,beforeEl||(container===tools?tgAllBtn:null));
+    const m=tgHome.get(bar);if(m)bar.before(m);   // kotwica systemu dokowania wędruje razem z paskiem
+  }
+  function saveBarLayout(){savePref("barLayout",{top:barsIn(tools).map(t=>t.dataset.grp),bottom:barsIn(bottom).map(t=>t.dataset.grp)})}
+  function applyBarLayout(){const lay=prefs.barLayout;if(!lay||!Array.isArray(lay.bottom))return;
+    (lay.bottom||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,bottom,null)});
+    (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,tools,tgAllBtn)});
+    bottom.hidden=!barsIn(bottom).length;}
+  document.querySelectorAll("#tools .tg-grip,.toolsbottom .tg-grip").forEach(h=>{
+    h.addEventListener("dragstart",e=>{dragBar=h.closest(".tg[data-grp]");if(dragBar){dragBar.classList.add("tgdragsrc");document.body.classList.add("bardrag")}e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","bar")}catch(_){}});
+    h.addEventListener("dragend",()=>{if(dragBar)dragBar.classList.remove("tgdragsrc");document.body.classList.remove("bardrag");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));dragBar=null});
+  });
+  function onOver(e){if(!dragBar)return;e.preventDefault();e.dataTransfer.dropEffect="move";const bar=e.target.closest(".tg[data-grp]");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));if(bar&&bar!==dragBar)bar.classList.add("tgover")}
+  function onDrop(e){if(!dragBar)return;e.preventDefault();const bar=e.target.closest(".tg[data-grp]");
+    if(bar&&bar!==dragBar){const r=bar.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;moveBar(dragBar,bar.parentNode,after?bar.nextElementSibling:bar)}
+    else{moveBar(dragBar,e.currentTarget===bottom?bottom:tools,null)}
+    document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));bottom.hidden=!barsIn(bottom).length;saveBarLayout()}
+  [tools,bottom].forEach(c=>{c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
+  applyBarLayout();
+})();
 $("#xfer").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)transfer(+b.dataset.x,b.dataset.all==="1",null,b.dataset.par==="1")});
 /* podpis przycisków „równolegle”: aktualne przesunięcie C względem A i B */
 function parUi(){const C=panes[2];document.querySelectorAll("#xfer [data-par]").forEach(b=>{const S=panes[+b.dataset.x];
@@ -23067,6 +23105,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.51",_L("Paski narzędzi Widok, Przewijanie, Różnice i Szukaj można teraz przestawiać myszą: przeciągając uchwyt ⠿ w pasku zmieniasz ich kolejność, a upuszczając je w obszarze pod oknami przenosisz pasek pod okna. Układ jest zapamiętywany.")],
   ["2.50",_L("Panele „Zaznaczenie” i „Inspektor” (gdy są na dole, przy 3 oknach) można zamienić miejscami, przeciągając uchwyt ⠿ w nagłówku panelu myszą. Kolejność jest zapamiętywana.")],
   ["2.49",_L("Inspektor danych domyślnie ustawia się sam wg liczby otwartych okien: przy 3 oknach jest na dole, przy 1–2 oknach z prawej strony. Przełącznik w nagłówku inspektora cyklicznie zmienia tryb: Auto → Na dole → Z prawej (wybór zapamiętywany).")],
   ["2.48",_L("„Pasek zmian” (poziomy pasek różnic nad oknami) został usunięty z widoku. Inspektor danych można teraz ustawić w wybranym miejscu: pod oknami albo z prawej strony — przełącznikiem „⇥ z prawej / ⤓ na dole” w nagłówku inspektora (wybór jest zapamiętywany).")],
