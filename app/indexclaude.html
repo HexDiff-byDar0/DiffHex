@@ -224,6 +224,10 @@ body.resizing{cursor:col-resize;user-select:none}
 .chgbar{display:none!important}
 /* inspektor danych po prawej stronie okien (gdy nie jesteśmy w trybie jednego okna) */
 .inspposb{margin-left:auto;font-size:12px}
+.draghandle{cursor:grab;color:var(--dim);font-size:14px;line-height:1;padding:0 4px;user-select:none;touch-action:none}
+.draghandle:active{cursor:grabbing}
+.card.dragsrc{opacity:.5}
+.card.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
 @media (min-width:1000px){
   .work.inspright:not(.solo){display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);gap:14px;align-items:start}
   .work.inspright:not(.solo)>.panes{grid-column:1;grid-row:1}
@@ -800,8 +804,9 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
 <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Szerokość okna" tabindex="0" title="Przeciągnij, aby zmienić szerokość okna. Dwuklik przywraca domyślną."></div>
 
 <section class="analysis">
-  <div class="card">
+  <div class="card" id="selCard">
     <div class="chead">
+      <span class="draghandle" draggable="true" title="Przeciągnij, aby zamienić miejscami z inspektorem" aria-label="Przenieś panel Zaznaczenie">⠿</span>
       <h2>Zaznaczenie</h2>
       <span class="range" id="range"></span>
       <div class="cact">
@@ -818,7 +823,7 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
     <div class="note">Kliknij wartość, żeby ją skopiować. <b>⌕</b> szuka tej wartości w aktywnym pliku (BE, potem LE) – tak znajdziesz, gdzie zapisana jest suma kontrolna.</div>
   </div>
   <div class="card" id="inspCard">
-    <div class="chead"><h2>Inspektor</h2><span class="range" id="insAt"></span><button type="button" class="linkb inspposb" id="insPos" title="Położenie inspektora: Auto (3 okna → na dole, 1–2 okna → z prawej), Na dole lub Z prawej. Kliknij, aby zmienić.">📐 auto</div>
+    <div class="chead"><span class="draghandle" draggable="true" title="Przeciągnij, aby zamienić miejscami z zaznaczeniem" aria-label="Przenieś panel Inspektor">⠿</span><h2>Inspektor</h2><span class="range" id="insAt"></span><button type="button" class="linkb inspposb" id="insPos" title="Położenie inspektora: Auto (3 okna → na dole, 1–2 okna → z prawej), Na dole lub Z prawej. Kliknij, aby zmienić.">📐 auto</div>
     <div class="tbl"><table id="ins"></table></div>
   </div>
   <div class="card" id="diffCard">
@@ -19149,6 +19154,7 @@ function layout(){
   applyInspPos();
 }
 let inspPos=["auto","bottom","right"].includes(prefs.inspPos)?prefs.inspPos:"auto";
+let inspFirst=!!prefs.inspFirst;   // true = inspektor przed zaznaczeniem (zamienione miejscami)
 function applyInspPos(){
   const work=$("#work"),insp=$("#inspCard"),an=$(".analysis"),btn=$("#insPos");
   if(!insp||!an)return;
@@ -19156,10 +19162,25 @@ function applyInspPos(){
   const wantRight=inspPos==="right"||(inspPos==="auto"&&n<=2);   // auto: 3 okna → dół, 1–2 okna → prawa
   const right=wantRight&&!work.classList.contains("solo");       // w trybie jednego okna analysis jest już z prawej
   if(right){if(insp.parentNode!==work)work.appendChild(insp);work.classList.add("inspright")}
-  else{work.classList.remove("inspright");if(insp.parentNode!==an){const d=$("#diffCard");(d&&d.parentNode===an)?an.insertBefore(insp,d):an.appendChild(insp)}}
+  else{work.classList.remove("inspright");const sel=$("#selCard"),d=$("#diffCard");
+    if(inspFirst&&sel&&sel.parentNode===an)an.insertBefore(insp,sel);
+    else if(d&&d.parentNode===an)an.insertBefore(insp,d);
+    else an.appendChild(insp);}
   if(btn)btn.textContent=inspPos==="auto"?"📐 auto":inspPos==="right"?"⇥ z prawej":"⤓ na dole";
 }
 $("#insPos").addEventListener("click",()=>{inspPos=inspPos==="auto"?"bottom":inspPos==="bottom"?"right":"auto";savePref("inspPos",inspPos);applyInspPos()});
+/* przeciąganie myszą: zamiana miejscami Inspektora i Zaznaczenia (w układzie dolnym) */
+let dragSrcCard=null;
+function swapInspSel(){inspFirst=!inspFirst;savePref("inspFirst",inspFirst);applyInspPos()}
+document.querySelectorAll(".draghandle").forEach(h=>{
+  h.addEventListener("dragstart",e=>{dragSrcCard=h.closest(".card");if(dragSrcCard)dragSrcCard.classList.add("dragsrc");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","swap")}catch(_){}});
+  h.addEventListener("dragend",()=>{if(dragSrcCard)dragSrcCard.classList.remove("dragsrc");document.querySelectorAll(".card.dragover").forEach(c=>c.classList.remove("dragover"));dragSrcCard=null});
+});
+["#selCard","#inspCard"].forEach(id=>{const c=$(id);if(!c)return;
+  c.addEventListener("dragover",e=>{if(dragSrcCard&&dragSrcCard!==c&&c.parentElement&&c.parentElement.classList.contains("analysis")){e.preventDefault();e.dataTransfer.dropEffect="move";c.classList.add("dragover")}});
+  c.addEventListener("dragleave",()=>c.classList.remove("dragover"));
+  c.addEventListener("drop",e=>{if(dragSrcCard&&dragSrcCard!==c&&c.parentElement&&c.parentElement.classList.contains("analysis")){e.preventDefault();c.classList.remove("dragover");swapInspSel()}});
+});
 
 /* zachowanie otwartych plików przy przeładowaniu strony (zmiana języka) – IndexedDB, tylko na czas jednego przeładowania */
 function stashDb(){return new Promise((res,rej)=>{const q=indexedDB.open("hexdiff-stash",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
@@ -23046,6 +23067,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.50",_L("Panele „Zaznaczenie” i „Inspektor” (gdy są na dole, przy 3 oknach) można zamienić miejscami, przeciągając uchwyt ⠿ w nagłówku panelu myszą. Kolejność jest zapamiętywana.")],
   ["2.49",_L("Inspektor danych domyślnie ustawia się sam wg liczby otwartych okien: przy 3 oknach jest na dole, przy 1–2 oknach z prawej strony. Przełącznik w nagłówku inspektora cyklicznie zmienia tryb: Auto → Na dole → Z prawej (wybór zapamiętywany).")],
   ["2.48",_L("„Pasek zmian” (poziomy pasek różnic nad oknami) został usunięty z widoku. Inspektor danych można teraz ustawić w wybranym miejscu: pod oknami albo z prawej strony — przełącznikiem „⇥ z prawej / ⤓ na dole” w nagłówku inspektora (wybór jest zapamiętywany).")],
   ["2.47",_L("„⚙ Więcej opcji / zapis projektu…” (z szybkiego dialogu) pokazuje teraz kompaktowy widok okna: tylko opis, źródło zmian i zapis projektu, z wkomponowanymi przyciskami „OK – przenieś” i „Anuluj” — bez zaawansowanych ustawień i tabeli wyników. Pełne okno ze wszystkimi ustawieniami nadal otwierasz przyciskiem „🔍 Przenieś wg kontekstu…” w panelu C.")],
