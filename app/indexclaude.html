@@ -22217,6 +22217,7 @@ async function ctxTune(){
     const o0=ctxOpts(),CAP=4000,n0=ctxChanges({...o0,G:0}).length;let chosen=parseInt($("#ctxG").value,10)||0;
     if(ctxMode==="ab"){const ladder=[chosen,6,12,24,48,96,192,384];const pick=ladder.find(g=>ctxChanges({...o0,G:g}).length<=CAP);chosen=pick!=null?pick:384;
       $("#ctxN").value=8;$("#ctxM2").value=8;$("#ctxG").value=chosen}
+    $("#ctxTuneSt").textContent=_L("Duży plik – liczę (to może potrwać kilka–kilkanaście sekund)…");await new Promise(r=>setTimeout(r,0));
     ctxProbe=true;ctxAnalyze();ctxProbe=false;const fin=ctxStats(),nn=ctxChanges({...ctxOpts(),G:chosen}).length;   // na dużym pliku pomijamy najcięższy przebieg (dopasowanie całych fragmentów) – zastępuje go offset / „Nanieś wg wyrównania”
     $("#ctxTuneOut").hidden=false;
     $("#ctxTuneOut").innerHTML=(ctxMode==="ab"
