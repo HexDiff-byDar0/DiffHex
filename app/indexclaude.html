@@ -1156,6 +1156,7 @@ checksum(&quot;SUM16&quot;, 0x0000, 0x7FFD, 0x7FFE)</code><button type="button" 
         <button type="button" id="ctxAi" class="tgtbtn" title="Prosi asystenta AI (Gemini lub Claude) o wskazanie miejsca dla zmian, których nie udało się dopasować">✨ AI dla nierozstrzygniętych</button>
         <button type="button" id="ctxAiDeep" class="tgtbtn" title="Dokładniejsza analiza AI: dla każdej nierozstrzygniętej zmiany wysyła większy wycinek oryginału (±384 B), wszystkie miejsca-kandydaci w pliku docelowym z otoczeniem i odczyt wartości jako liczby 16-bit i float. Kilka zapytań zamiast jednego, ale nadal małe – nie wysyła całych plików.">🔬 AI – dokładna analiza</button>
         <button type="button" id="ctxChk" class="tgtbtn" hidden title="Przegląd zmian, przy których trzeba sprawdzić miejsce ręcznie – lista możliwych miejsc, skok do nich w oknach i wybór jednym kliknięciem">🔎 Sprawdź ręcznie</button>
+        <button type="button" id="ctxAlignBtn" class="tgtbtn" hidden title="Gdy kontekst nie pasuje, a pliki mają ten sam układ (np. inna wersja oprogramowania): wykrywa wspólne przesunięcie oryginału względem pliku docelowego po niezmienionych bajtach i nanosi wszystkie zmiany pod właściwe adresy. Zmiany już pewne zostają na swoim miejscu. Pokazuje zgodność wyrównania.">⇥ Nanieś wg wyrównania</button>
         <button type="button" id="ctxAiSel" class="tgtbtn" hidden title="Zaznacza jednym kliknięciem wszystkie miejsca wskazane przez AI. Sprawdź je przed naniesieniem – AI może się mylić.">✓ Zaznacz sugestie AI</button>
         <span class="sp"></span>
         <button type="button" class="primary" id="ctxApply">Nanieś zaznaczone do C</button>
@@ -21347,6 +21348,49 @@ function ctxOffPass(res,chs,W){
     }
   }
 }
+let ctxAlignInfo=null;
+/* globalne wyrównanie plików po treści: najlepsze wspólne przesunięcie liczone na NIEZMIENIONYCH
+   bajtach oryginału (poza zmianami) – działa też, gdy pliki mają różną długość albo są przesunięte */
+function ctxDetectAlign(){
+  if(ctxMode!=="ab"||!panes[0].data.length)return null;
+  const A=panes[0].data,W=ctxTgt().data;if(!W.length)return null;
+  const chg=new Uint8Array(A.length);
+  for(const r of ctxRes)for(let k=0;k<r.L;k++){const i=r.s+k;if(i>=0&&i<A.length)chg[i]=1}
+  const cand=new Set([0]);
+  {const dc=new Map();for(const r of ctxRes)if(r.t>=0&&["ok","nb","done","man"].includes(r.st)){const d=r.t-r.s;dc.set(d,(dc.get(d)||0)+1)}
+   [...dc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([d])=>cand.add(d))}
+  {const M=mapIndex(W),hist=new Map(),step=Math.max(1,Math.floor(A.length/4000));
+   for(let i=0;i+MAPK<=A.length;i+=step){if(chg[i]||mapBland(A,i))continue;const c=mapFind(M,A,i);if(c<0)continue;hist.set(c-i,(hist.get(c-i)||0)+1)}
+   [...hist.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([d])=>cand.add(d))}
+  let best=null;
+  for(const d of cand){let m=0,t=0;for(let i=0;i<A.length;i++){if(chg[i])continue;const j=i+d;if(j<0||j>=W.length)continue;t++;if(A[i]===W[j])m++}
+    if(t<16)continue;const conf=m/t;if(!best||conf>best.conf)best={d,conf,matched:m,total:t}}
+  return best;
+}
+/* nanosi wszystkie zmiany wg wykrytego globalnego wyrównania: zmiany już pewne zostają na swoim
+   miejscu, reszta trafia na wspólne przesunięcie. Działa, gdy kontekst nie pasuje, a układ jest ten sam. */
+function ctxAlignApply(){
+  if(ctxMode!=="ab"||!panes[0].data.length){toast(_L("Nanoszenie wg wyrównania działa w trybie A/B."));return}
+  const T=ctxTgt(),W=T.data;if(!W.length){toast(_L`Wczytaj plik do okna ${T.tag}.`);return}
+  if(!ctxRes.length){toast(_L("Najpierw kliknij „Szukaj dopasowań”."));return}
+  const det=ctxDetectAlign();ctxAlignInfo=det;
+  if(!det){toast(_L("Nie udało się policzyć wyrównania."));return}
+  const fmtO=d=>d===0?_L("ten sam adres"):(d>0?"+0x":"−0x")+hx(Math.abs(d),1),pct=Math.round(det.conf*100);
+  if(det.conf<0.55){toast(_L`Układy plików się różnią (zgodność ${pct}% przy przesunięciu ${fmtO(det.d)}) – nie nanoszę wg adresu. Dopasuj po kontekście albo „Sprawdź ręcznie”.`);return}
+  let inb=0,oob=0;
+  for(const r of ctxRes){
+    const keep=r.t>=0&&["ok","nb","done","man"].includes(r.st),t=keep?r.t:r.s+det.d;
+    if(t>=0&&t+r.L<=W.length){r.t=t;r.on=true;
+      if(!keep){r.st="nb";r.byOff=true;r.byMask=r.b.length>1&&r.b.every(v=>v===r.b[0]);r.cx=r.pos.some(x=>W[t+x]!==r.a[x]&&W[t+x]!==r.b[x]);
+        r.why=_L`miejsce wg wykrytego wyrównania plików (przesunięcie ${fmtO(det.d)}, zgodność ${pct}%)`}
+      inb++}
+    else{r.on=false;oob++}}
+  if(!inb){toast(_L`Przy przesunięciu ${fmtO(det.d)} żadna zmiana nie mieści się w pliku ${T.tag}.`);return}
+  ctxApply();
+  const warn=det.conf<0.8?_L` Uwaga: zgodność tylko ${pct}% – sprawdź wynik.`:"";
+  const dn=$("#ctxDone");if(dn&&!dn.hidden)dn.innerHTML+=_L` · wg wyrównania: przesunięcie ${fmtO(det.d)}, zgodność ${pct}% (${det.matched}/${det.total} B).`;
+  toast(_L`Wyrównanie: przesunięcie ${fmtO(det.d)}, zgodność ${pct}% (${det.matched}/${det.total} niezmienionych bajtów).${oob?_L` ${oob} zmian(y) poza plikiem – pominięte.`:""}${warn}`);
+}
 const ctxApplied=new Map(),ctxAiHints=new Map(),ctxHintKey=r=>r.s+":"+r.L+":"+toHex(r.a.subarray(0,8));
 /* nowy plik wczytany w trybie „Projekty” – licz wszystko od nowa (kasujemy pamięć naniesionych zmian i sugestii AI ze starego pliku) */
 function ctxProjReload(){
@@ -21574,6 +21618,7 @@ function ctxRender(){
 function ctxCount(){{const n=ctxRes.filter(ctxNeed).length,cb=$("#ctxChk");if(cb){cb.hidden=!n;cb.textContent=_L`🔎 Sprawdź ręcznie (${n})`}}
   const ai=ctxRes.filter(r=>r.st==="ai"&&r.t>=0),sb=$("#ctxAiSel");
   if(sb){sb.hidden=!ai.length;const off=ai.filter(r=>!r.on).length;sb.textContent=off?_L`✓ Zaznacz sugestie AI (${off})`:_L`✓ Sugestie AI zaznaczone (${ai.length})`;sb.disabled=!off}
+  {const abb=$("#ctxAlignBtn");if(abb)abb.hidden=!(ctxMode==="ab"&&panes[0].data.length&&ctxTgt().data.length&&ctxRes.length)}
   const k=ctxRes.filter(r=>r.on&&r.t>=0).length;const b=$("#ctxApply");b.textContent=_L`Nanieś zaznaczone do ${ctxTgt().tag} (${k})`;b.disabled=!k}
 const clearMarks=()=>{if(panes.some(q=>q.mark)){panes.forEach(q=>q.mark=null);updateAll()}};
 function openCtx(){
@@ -21643,6 +21688,7 @@ function ctxCands(r){
   if(r.twT>=0)add(r.twT);
   if(r.offT>=0)add(r.offT);
   add(r.exp);
+  add(r.s);if(ctxAlignInfo)add(r.s+ctxAlignInfo.d);
   /* przesunięcia najbliższych rozstrzygniętych zmian (przed i za) – zwykle właściwe przy tabelach i kopiach map */
   {const k=ctxRes.indexOf(r),ok=q=>q.t>=0&&["ok","nb","man","done"].includes(q.st);
     for(let j=k-1,c=0;j>=0&&c<2;j--)if(ok(ctxRes[j])){add(r.s+ctxRes[j].t-ctxRes[j].s);c++}
@@ -22200,6 +22246,7 @@ $("#ctxAiDeep").addEventListener("click",ctxAiDeepRun);
 document.querySelectorAll(".ctxHlT").forEach(x=>{x.checked=ctxHLon;x.addEventListener("change",e=>ctxHLSet(e.target.checked))});
 document.querySelectorAll(".ctxHLrT").forEach(x=>{x.checked=ctxHLrest;x.disabled=!ctxHLon;x.addEventListener("change",e=>ctxHLrestSet(e.target.checked))});
 $("#ctxChk").addEventListener("click",()=>{const f=ctxRes.find(ctxNeed);if(f)openChk(f.i)});
+$("#ctxAlignBtn").addEventListener("click",ctxAlignApply);
 $("#ctxAiSel").addEventListener("click",()=>{const L=ctxRes.filter(r=>r.st==="ai"&&r.t>=0&&!r.on);if(!L.length)return;
   L.forEach(r=>r.on=true);const cx=L.filter(r=>r.cx).length;ctxRender();
   toast(_L`Zaznaczono ${L.length} ${plN(L.length,_L("sugestię"),_L("sugestie"),_L("sugestii"))} AI`+(cx?_L` – w ${cx} z nich ${ctxTgt().tag} miało inne bajty niż A, sprawdź je szczególnie.`:_L(". Sprawdź je przed naniesieniem.")))});
@@ -23174,6 +23221,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.59",_L("Nowy przycisk „⇥ Nanieś wg wyrównania” w oknie „Przenieś wg kontekstu”: gdy pliki mają ten sam układ, a różnią się treścią (inna wersja oprogramowania) i kontekst nie pasuje, program wykrywa wspólne przesunięcie oryginału względem pliku docelowego po niezmienionych bajtach i nanosi wszystkie zmiany pod właściwe adresy. Zmiany już pewne zostają na swoim miejscu, a program pokazuje zgodność wyrównania (procent). Dodatkowo w „Sprawdź ręcznie” zawsze jest kandydat „ten sam adres / wykryty offset”, żeby nie było „brak miejsca”.")],
   ["2.58",_L("Logo w lewym górnym rogu zastąpione pełnym logotypem DiffHex (znak + napis z podtytułem „Advanced Binary Editor”); usunięto osobny opis „edytor plików binarnych”.")],
   ["2.57",_L("Nowa ikona aplikacji (karta przeglądarki, PWA i wersja na Windows) oraz logo DiffHex w lewym górnym rogu programu, zgodne z identyfikacją wizualną.")],
   ["2.56",_L("Po otwarciu strony pojawia się ekran powitalny z logo DiffHex, który po 2 sekundach płynnie znika i odsłania program.")],
