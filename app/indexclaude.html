@@ -234,6 +234,7 @@ body.resizing{cursor:col-resize;user-select:none}
 .tg-move{border:0;background:none;cursor:pointer;color:var(--muted);font-size:11px;padding:1px 4px;border-radius:4px;align-self:center;white-space:nowrap}
 .tg-move:hover{background:var(--panel2);color:var(--fg)}
 #tgDock .tg-move{display:none}
+.savefmt{font-size:12px;padding:4px 4px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--fg);max-width:8.5em}
 .tg.tgdragsrc{opacity:.45}
 .tg.tgover{outline:2px dashed var(--accent);outline-offset:2px}
 .toolsbottom{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
@@ -19127,7 +19128,7 @@ function buildPane(p){
   el.innerHTML=_L`<div class="phead"><span class="tag">${p.tag}</span>${p.i===2?_L('<span class="role">docelowy</span>'):""}<span class="fname"></span><span class="fsize"></span><span class="dirty"></span>
     <div class="pact"><button type="button" data-a="new" title="Utwórz nowy, pusty plik w tym oknie">Nowy</button><label class="btn">Otwórz<input type="file" hidden></label>
     <button type="button" data-a="undo">Cofnij</button><button type="button" data-a="revert">Przywróć</button><button type="button" data-a="clear" class="clrb" title="Usuń plik z tego okna">Wyczyść</button>
-    <button type="button" class="primary" data-a="save">Zapisz</button>${p.i===2?_L('<button type="button" data-a="close" title="Zamknij okno C (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):p.i===1?_L('<button type="button" data-a="close" title="Zamknij okno B (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):""}</div></div>
+    <select class="savefmt" data-savefmt title="${_L("Format zapisu: binarny (domyślnie), Intel HEX albo tekstowy hex")}"><option value="bin">💾 .bin</option><option value="ihex">💾 .hex (Intel)</option><option value="hextext">💾 .hex (tekst)</option></select><button type="button" class="primary" data-a="save">Zapisz</button>${p.i===2?_L('<button type="button" data-a="close" title="Zamknij okno C (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):p.i===1?_L('<button type="button" data-a="close" title="Zamknij okno B (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):""}</div></div>
     <div class="scroller"><div class="colhead"><span class="off">Offset</span><span class="hx">${[...Array(16)].map((_,k)=>`<i>${hx(k,2)}</i>`).join("")}</span><span class="as">ASCII</span></div>
     <div class="view" tabindex="0" aria-label="Widok hex pliku ${p.tag}"><div class="spacer"></div><div class="rows"></div></div></div>
     <div class="pfoot"></div>`;
@@ -19247,14 +19248,51 @@ function sizeSpacers(){
   const h=maxRows?Math.max(6,maxRows)*RH+2:0;
   vis.forEach(q=>{q.view.style.maxHeight=h?h+"px":"";q.view.style.minHeight=h&&!q.data.length?Math.min(h,8*RH)+"px":""});
 }
+/* ---------- obsługa formatów HEX (auto-wykrywanie przy wczytywaniu, wybór przy zapisie) ---------- */
+function looksText(b){const n=Math.min(b.length,8192);if(!n)return false;for(let i=0;i<n;i++){const c=b[i];if(c===9||c===10||c===13)continue;if(c<32||c>126)return false}return true}
+function parseIntelHex(text){const lines=text.split(/\r?\n/);let base=0,maxA=-1,minA=Infinity,sawRec=false;const map=new Map();
+  for(let raw of lines){const line=raw.trim();if(!line)continue;if(line[0]!==":")return null;const hex=line.slice(1);
+    if(hex.length<10||hex.length%2||!/^[0-9a-fA-F]+$/.test(hex))return null;
+    const by=[];for(let i=0;i<hex.length;i+=2)by.push(parseInt(hex.substr(i,2),16));
+    const len=by[0],addr=(by[1]<<8)|by[2],type=by[3];if(by.length!==len+5)return null;
+    let s=0;for(const x of by)s=(s+x)&0xFF;if(s!==0)return null;sawRec=true;
+    if(type===0x00){const a=base+addr;for(let i=0;i<len;i++){const k=a+i;map.set(k,by[4+i]);if(k>maxA)maxA=k;if(k<minA)minA=k}}
+    else if(type===0x01)break;
+    else if(type===0x02)base=((by[4]<<8)|by[5])<<4;
+    else if(type===0x04)base=((by[4]<<8)|by[5])<<16;
+    else if(type===0x03||type===0x05){}
+    else return null}
+  if(!sawRec||maxA<0)return null;
+  const out=new Uint8Array(maxA-minA+1).fill(0xFF);map.forEach((v,k)=>out[k-minA]=v);
+  return {data:out,base:minA}}
+function parseHexText(text){const h=text.replace(/0x/gi," ").replace(/[^0-9a-fA-F]/g,"");if(!h.length||h.length%2)return null;const out=new Uint8Array(h.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(h.substr(i*2,2),16);return out}
+function decodeInput(bytes,name){
+  if(looksText(bytes)){const text=(new TextDecoder("latin1")).decode(bytes),t=text.replace(/^﻿/,"").trimStart();
+    if(t[0]===":"){const r=parseIntelHex(t);if(r)return{data:r.data,fmt:"ihex",base:r.base}}
+    if(/^[0-9a-fA-FxX\s,;:]+$/.test(t.trim())){const r=parseHexText(t);if(r&&r.length)return{data:r,fmt:"hextext",base:0}}}
+  return{data:bytes,fmt:"bin",base:0}}
+function ihexRec(b){let s=0;for(const x of b)s=(s+x)&0xFF;b=b.concat([(0x100-s)&0xFF]);return":"+b.map(x=>x.toString(16).padStart(2,"0").toUpperCase()).join("")+"\r\n"}
+function toIntelHex(data,base){base=base>>>0;let out="",upper=-1;const REC=16;
+  for(let i=0;i<data.length;i+=REC){const addr=(base+i)>>>0,hi=(addr>>>16)&0xFFFF;
+    if(hi!==upper){out+=ihexRec([0x02,0,0,0x04,(hi>>8)&0xFF,hi&0xFF]);upper=hi}
+    const len=Math.min(REC,data.length-i),low=addr&0xFFFF,b=[len,(low>>8)&0xFF,low&0xFF,0x00];
+    for(let k=0;k<len;k++)b.push(data[i+k]);out+=ihexRec(b)}
+  return out+":00000001FF\r\n"}
+function toHexText(data){let out="";for(let i=0;i<data.length;i++){out+=data[i].toString(16).padStart(2,"0").toUpperCase();out+=((i+1)%16===0)?"\r\n":(i+1<data.length?" ":"")}return out}
+const fmtLabel=f=>f==="ihex"?"Intel HEX":f==="hextext"?_L("tekst hex"):"bin";
+
 function loadFile(p,f){
   if(paneLocked(p)){lockMsg(_L`Okno ${p.tag}`);return}
   const r=new FileReader();
-  r.onload=()=>{setData(p,f.name,new Uint8Array(r.result));if(p.i===2)cOpen=true;layout();
+  r.onload=()=>{const raw=new Uint8Array(r.result),dec=decodeInput(raw,f.name);
+    setData(p,f.name,dec.data);p.srcFmt=dec.fmt;p.hexBase=dec.base||0;
+    const sfSel=p.el&&p.el.querySelector('[data-savefmt]');if(sfSel&&dec.fmt!=="bin")sfSel.value=dec.fmt;
+    if(p.i===2)cOpen=true;layout();
     const o=others(p)[0];if(scrollLock&&o)p.view.scrollTop=peerTop(o,p);
     recalcDiff();setActive(p.i);ctxProjReload();
-    const ot=panes.filter(q=>q!==p&&shown(q)&&q.data.length&&q.data.length!==f.size);let w=ot.length?_L` – uwaga: inny rozmiar niż ${ot.map(q=>q.tag).join(" i ")}`:"";
-    toast(_L`Wczytano ${f.name} (${f.size.toLocaleString(LOC)} B) do panelu ${p.tag}${w}`)};
+    const ot=panes.filter(q=>q!==p&&shown(q)&&q.data.length&&q.data.length!==dec.data.length);let w=ot.length?_L` – uwaga: inny rozmiar niż ${ot.map(q=>q.tag).join(" i ")}`:"";
+    const fx=dec.fmt!=="bin"?_L` (wykryto ${fmtLabel(dec.fmt)}, zdekodowano do ${dec.data.length.toLocaleString(LOC)} B)`:"";
+    toast(_L`Wczytano ${f.name} (${f.size.toLocaleString(LOC)} B) do panelu ${p.tag}${fx}${w}`)};
   r.onerror=()=>toast(_L("Nie udało się odczytać pliku."));
   r.readAsArrayBuffer(f);
 }
@@ -19908,16 +19946,22 @@ async function save(p){
   if(!cloud){if(fbAuth){toast(_L("Zapis pliku jest dostępny po zalogowaniu. Bez logowania możesz oglądać plik i wykonywać na nim wszystkie operacje."));openAuth()}
     else toast(_L("Zapis pliku jest dostępny po zalogowaniu, a logowanie nie działa w tym miejscu – otwórz stronę na serwerze."));return false}
   if(!p.data.length){toast(_L("Panel jest pusty."));return false}
-  const name=modSaveName(p)||p.name||_L`plik_${p.tag}.bin`;   // ta sama logika nazwy dla każdego okna
-  const blob=new Blob([p.data.slice()]);
+  const fmtSel=p.el&&p.el.querySelector('[data-savefmt]'),fmt=fmtSel?fmtSel.value:"bin";
+  let outData,ext;
+  if(fmt==="ihex"){outData=new TextEncoder().encode(toIntelHex(p.data,p.hexBase||0));ext="hex"}
+  else if(fmt==="hextext"){outData=new TextEncoder().encode(toHexText(p.data));ext="hex"}
+  else{outData=p.data.slice();ext="bin"}
+  const baseName=(modSaveName(p)||p.name||_L`plik_${p.tag}.bin`).replace(/\.(bin|hex|txt|srec|s19|s37|mot)$/i,"");
+  const name=baseName+"."+ext;                               // ta sama logika nazwy dla każdego okna, z rozszerzeniem wg formatu
+  const blob=new Blob([outData],{type:fmt==="bin"?"application/octet-stream":"text/plain"});
   /* 1) ZAWSZE najpierw natywne „Zapisz jako” – pyta GDZIE zapisać i podpowiada nazwę (jednakowo w oknach A/B/C) */
-  const r=await pickerSave(name,blob,"bin");
+  const r=await pickerSave(name,blob,ext);
   if(r===null){toast(_L("Zapis anulowany."));return false}
   if(r){p.name=r;p.base=p.data.slice();renderHead(p);toast(_L`Zapisano ${r}`);return true}
   /* 2) środowisko bez natywnego okna zapisu (np. podgląd w ramce) – zapis przez pobieranie, z zachowaną nazwą */
   let dl=null;try{dl=window.claude?await window.claude.use("downloads"):null}catch(_){dl=null}
   if(dl){
-    try{await dl.save({filename:name.replace(/\.[^.]*$/,"")+".zip",data:zipStore(name,p.data.slice())});p.base=p.data.slice();toast(_L`Zapisano ${name} spakowany w .zip`);return true}
+    try{await dl.save({filename:name.replace(/\.[^.]*$/,"")+".zip",data:zipStore(name,outData)});p.base=p.data.slice();toast(_L`Zapisano ${name} spakowany w .zip`);return true}
     catch(err){const c=err&&err.code;toast(c==="declined"?_L("Zapis anulowany."):c==="rate_limited"?_L("Okno zapisu jest już otwarte – spróbuj za chwilę."):_L("Zapis nie jest dostępny w tym widoku."))}
     return false;
   }
@@ -23130,6 +23174,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.55",_L("DiffHex wczytuje teraz także pliki HEX: Intel HEX (.hex z adresami i sumą) oraz zwykły tekstowy zrzut hex (np. „DE AD BE EF”) — format jest wykrywany automatycznie i dekodowany do postaci binarnej do edycji. Przy zapisie, obok przycisku „Zapisz”, wybierasz format: .bin (domyślnie), Intel HEX (.hex) albo tekst hex (.hex). Wczytanie pliku HEX ustawia ten format jako domyślny przy zapisie danego okna.")],
   ["2.54",_L("Naprawiony silnik skryptów Lua: w przeglądarce nie ładował się przez niezabezpieczone odwołanie do „process” w bibliotece Lua (Fengari). Skrypty Lua i Asystent AI znów działają bez potrzeby odświeżania.")],
   ["2.53",_L("Panel administratora przeniesiony do menu konta (przycisk z e-mailem u góry) — nie zajmuje już miejsca w górnym pasku; przy nowych kontach / sugestiach menu konta ma kropkę i licznik. Po rejestracji nowego użytkownika administratorowi wyskakuje monit (okno) z możliwością otwarcia panelu. Nazwa w nagłówku skrócona do „edytor plików binarnych”. Gdy wszystkie paski narzędzi są pod oknami, przycisk „Zwiń wszystko” też jest na dole.")],
   ["2.52",_L("Każdy pasek narzędzi (Widok, Przewijanie, Różnice, Szukaj) ma teraz przycisk „⬇ pod okna” / „⬆ na górę” — jednym kliknięciem przenosisz pasek pod okna albo z powrotem, bez przeciągania. Pod oknami może być dowolnie wiele pasków, wg upodobań. Przeciąganie uchwytu ⠿ nadal zmienia kolejność. Układ jest zapamiętywany.")],
