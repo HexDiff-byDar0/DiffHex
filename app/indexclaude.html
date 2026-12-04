@@ -22217,7 +22217,7 @@ async function ctxTune(){
     const o0=ctxOpts(),CAP=4000,n0=ctxChanges({...o0,G:0}).length;let chosen=parseInt($("#ctxG").value,10)||0;
     if(ctxMode==="ab"){const ladder=[chosen,6,12,24,48,96,192,384];const pick=ladder.find(g=>ctxChanges({...o0,G:g}).length<=CAP);chosen=pick!=null?pick:384;
       $("#ctxN").value=8;$("#ctxM2").value=8;$("#ctxG").value=chosen}
-    ctxProbe=false;ctxAnalyze();const fin=ctxStats(),nn=ctxChanges({...ctxOpts(),G:chosen}).length;
+    ctxProbe=true;ctxAnalyze();ctxProbe=false;const fin=ctxStats(),nn=ctxChanges({...ctxOpts(),G:chosen}).length;   // na dużym pliku pomijamy najcięższy przebieg (dopasowanie całych fragmentów) – zastępuje go offset / „Nanieś wg wyrównania”
     $("#ctxTuneOut").hidden=false;
     $("#ctxTuneOut").innerHTML=(ctxMode==="ab"
       ?_L`<b>Duży plik – szybki tryb.</b> Ustawiono kontekst 8 B i łączenie ${chosen?"&lt; "+chosen+" B":_L("wyłączone")} – ${nn} bloków (bez łączenia byłoby ${n0}). Pewne ${fin.ok}, bez akcji ${fin.done}, do sprawdzenia ${fin.man}. Drobniejszy podział: zmniejsz „Łącz zmiany” ręcznie (wolniej). Dla plików o tym samym układzie najszybsze jest „⇥ Nanieś wg wyrównania”.`
