@@ -20952,7 +20952,7 @@ authUi();initFirebase();
 /* ---------- przenoszenie wg kontekstu (zmiany A→B szukane w C po otaczających bajtach) + projekty zmian ---------- */
 /* Zmiana (ch): s – adres w A/B, a/b – bajty bloku z A i z B (ta sama długość), pre/post – do 64 B kontekstu z A przed i po bloku.
    Źródłem zmian są pliki A i B albo wczytany projekt (.diffhex.json) – wtedy A i B nie są potrzebne. */
-let ctxRes=[],ctxSig="",ctxFocus=null,ctxBusy=false,ctxProj=null,ctxMode="ab",ctxTgtI=2,ctxHideDone=false,ctxLastApply=null,ctxQFocus=null;
+let ctxRes=[],ctxSig="",ctxFocus=null,ctxBusy=false,ctxProj=null,ctxMode="ab",ctxTgtI=2,ctxHideDone=false,ctxLastApply=null,ctxQFocus=null,ctxProbe=false;
 /* zmiana „załatwiona” – naniesiona, już w pliku docelowym, kopia innej albo podpis; po „Nanieś zaznaczone” znika z listy */
 const ctxFin=r=>["done","dup","sig"].includes(r.st);
 /* okno docelowe: przy plikach A i B zawsze C; przy projekcie – wybrane okno (domyślnie aktywne) */
@@ -21215,8 +21215,10 @@ function ctxAlignPass(res,chs,W){
     /* pozostałe: dopasowanie kawałkami od ostatniej pewnej zmiany przed nimi (do 256 KB) */
     if(left.length&&P){const a0=P.s+P.L,a1=Math.min(A.length,left[left.length-1].s+left[left.length-1].L+64);
       if(a1-a0<=0x20000)segs.push({slide:true,a0,c0:P.t+P.L,a1,c1:-1,run:left,lbl:_L`od pewnej zmiany #${P.i+1} (dopasowanie kawałkami)`})}}
+  const _abCap=W.length>1.5*1048576?800000:Infinity;let _abSpent=0;   // budżet dopasowania całych fragmentów na dużych plikach (ogranicza czas)
   for(const g of segs){const{a0,c0,run,lbl}=g,n=g.a1-a0,m=g.slide?n:g.c1-c0;
     if(n<=0||m<=0||(!g.slide&&(n>0x10000||m>0x10000))||n>0x20000)continue;
+    if(_abSpent>_abCap)break;_abSpent+=n;
     let map;
     if(g.slide){const o=ctxAlignSlide(A,a0,W,c0,n);map=o.map(v=>v<0?-1:v-c0)}
     else map=ctxAlignSeg(A,a0,n,W,c0,m,384);if(!map)continue;
@@ -21538,7 +21540,7 @@ function ctxAnalyze(keepHide){
     ctxRes=pass(hint,ds.length===1?ds[0]:null);
   }
   ctxNeighbors(ctxRes,chs,W);
-  ctxAlignPass(ctxRes,chs,W);
+  if(!ctxProbe)ctxAlignPass(ctxRes,chs,W);   // ciężki przebieg: pomijany w próbnych przebiegach auto-doboru na dużych plikach
   ctxLocalAlign(ctxRes,chs,W);
   ctxSegProp(ctxRes,chs,W);
   if(o.off)ctxOffPass(ctxRes,chs,W);
@@ -22214,6 +22216,7 @@ async function ctxTune(){
   const Ns=big?[4,8,16]:[4,6,8,12,16],Gs=big?[0,6]:[0,4,8],out=[],keep={N:$("#ctxN").value,M:$("#ctxM2").value,G:$("#ctxG").value};
   const total=Ns.length*Gs.length;let k=0;$("#ctxTuneOut").hidden=false;$("#ctxTuneOut").innerHTML="";
   try{
+    ctxProbe=big;   // na dużych plikach próbne przebiegi pomijają najcięższy przebieg (dopasowanie całych fragmentów) – finalny i tak liczy się w pełni
     for(const G of Gs)for(const N of Ns){k++;$("#ctxTuneSt").textContent=_L`Sprawdzam ustawienia ${k} z ${total}…`;await new Promise(r=>setTimeout(r,0));
       $("#ctxN").value=N;$("#ctxM2").value=N;$("#ctxG").value=G;ctxAnalyze();out.push({N,M:N,G,...ctxStats()})}
     /* najlepsze: najwięcej rozstrzygniętych bajtów zmian, potem najmniej zmian do sprawdzenia, potem krótszy kontekst i mniejsze łączenie */
@@ -22228,14 +22231,14 @@ async function ctxTune(){
       let j;try{const m=t.match(/\{[\s\S]*\}/);j=JSON.parse(m?m[0]:t)}catch(_){throw new Error(_L("AI zwróciło odpowiedź w nieoczekiwanym formacie."))}
       const cl=(v,a,b,d)=>{v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d};
       pick={N:cl(j.N,1,64,pick.N),M:cl(j.M,0,64,pick.M),G:cl(j.G,0,256,pick.G)};why=String(j.powod||"")}
-    $("#ctxN").value=pick.N;$("#ctxM2").value=pick.M;$("#ctxG").value=pick.G;ctxAnalyze();const fin=ctxStats();
+    ctxProbe=false;$("#ctxN").value=pick.N;$("#ctxM2").value=pick.M;$("#ctxG").value=pick.G;ctxAnalyze();const fin=ctxStats();
     const row=o=>`<tr class="${o.N===pick.N&&o.M===pick.M&&o.G===pick.G?"best":""}"><td>${o.N}</td><td>${o.M}</td><td>${o.G}</td><td>${o.ok}</td><td>${o.done}</td><td>${o.man}</td><td>${(o.frac*100).toFixed(1)}%</td></tr>`;
     $("#ctxTuneOut").innerHTML=_L`<b>Wybrane: ${pick.N} B przed, ${pick.M} B po, łączenie ${pick.G?"&lt; "+pick.G+" B":_L("wyłączone")}</b> – pewne ${fin.ok}, bez akcji ${fin.done}, do sprawdzenia ${fin.man}.`+
       (why?`<div class="why">✨ ${esc(why)}</div>`:"")+
       `<details${ctxTuneMode==="ai"?"":" open"}><summary>${_L("Porównanie sprawdzonych ustawień")}</summary><table><tr><th>${_L("przed")}</th><th>${_L("po")}</th><th>${_L("łączenie")}</th><th>${_L("pewne")}</th><th>${_L("bez akcji")}</th><th>${_L("do sprawdzenia")}</th><th>${_L("rozstrzygnięte bajty")}</th></tr>${out.map(row).join("")}</table></details>`;
     $("#ctxTuneSt").textContent="";ctxTuneSig=ctxSigNow();
-  }catch(e){$("#ctxN").value=keep.N;$("#ctxM2").value=keep.M;$("#ctxG").value=keep.G;ctxAnalyze();$("#ctxTuneSt").textContent="⚠ "+(e.message||e)}
-  finally{ctxTuneBusy=false}}
+  }catch(e){ctxProbe=false;$("#ctxN").value=keep.N;$("#ctxM2").value=keep.M;$("#ctxG").value=keep.G;ctxAnalyze();$("#ctxTuneSt").textContent="⚠ "+(e.message||e)}
+  finally{ctxTuneBusy=false;ctxProbe=false}}
 $("#ctxTuneSeg").addEventListener("click",e=>{const b=e.target.closest("[data-tune]");if(!b||ctxTuneBusy)return;ctxTuneMode=b.dataset.tune;savePref("ctxTune",ctxTuneMode);ctxTuneUi()});
 $("#ctxTuneRe").addEventListener("click",()=>ctxTune());
 /* ręczna zmiana wartości w polach = tryb ręczny */
@@ -23221,6 +23224,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.60",_L("Wydajność dla dużych plików (kilka MB) z wieloma zmianami: automatyczny dobór ustawień nie zawiesza się już na „Sprawdzam ustawienia…”. W próbnych przebiegach na dużych plikach pomijany jest najcięższy przebieg (dopasowanie całych fragmentów) – finalny wynik liczony jest w pełni – a sam ten przebieg ma teraz ograniczony budżet na dużych plikach. Jeśli mimo to analiza trwa długo, zwiększ „Łącz zmiany” albo ustaw „Maks. przesunięcie” zamiast 0 (cały plik).")],
   ["2.59",_L("Nowy przycisk „⇥ Nanieś wg wyrównania” w oknie „Przenieś wg kontekstu”: gdy pliki mają ten sam układ, a różnią się treścią (inna wersja oprogramowania) i kontekst nie pasuje, program wykrywa wspólne przesunięcie oryginału względem pliku docelowego po niezmienionych bajtach i nanosi wszystkie zmiany pod właściwe adresy. Zmiany już pewne zostają na swoim miejscu, a program pokazuje zgodność wyrównania (procent). Dodatkowo w „Sprawdź ręcznie” zawsze jest kandydat „ten sam adres / wykryty offset”, żeby nie było „brak miejsca”.")],
   ["2.58",_L("Logo w lewym górnym rogu zastąpione pełnym logotypem DiffHex (znak + napis z podtytułem „Advanced Binary Editor”); usunięto osobny opis „edytor plików binarnych”.")],
   ["2.57",_L("Nowa ikona aplikacji (karta przeglądarki, PWA i wersja na Windows) oraz logo DiffHex w lewym górnym rogu programu, zgodne z identyfikacją wizualną.")],
