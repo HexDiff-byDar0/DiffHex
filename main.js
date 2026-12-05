@@ -220,6 +220,19 @@ function createWindow() {
     try { shell.openExternal(url); } catch (_) {}
     return { action: "deny" };
   });
+  // Gdy w oknie są otwarte pliki, strona ustawia beforeunload. W Electronie to domyślnie
+  // CICHO blokuje zamknięcie okna (X nic nie robi). Pokazujemy pytanie i pozwalamy zamknąć.
+  win.webContents.on("will-prevent-unload", (e) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: "question",
+      buttons: ["Zamknij", "Anuluj"],
+      defaultId: 0, cancelId: 1, noLink: true,
+      title: "Zamknąć DiffHex?",
+      message: "Masz otwarte pliki w DiffHex.",
+      detail: "Zamknąć program? Niezapisane zmiany zostaną utracone."
+    });
+    if (choice === 0) e.preventDefault(); // „Zamknij” – pozwól zamknąć okno
+  });
   win.loadURL(`http://localhost:${serverPort}/indexclaude.html`);
   win.on("closed", () => { win = null; });
 }
