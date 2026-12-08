@@ -36,8 +36,20 @@ function startServer(cb) {
       });
     } catch (e) { res.writeHead(500); res.end("error"); }
   });
-  srv.on("error", () => cb && cb());
-  srv.listen(0, "127.0.0.1", () => { serverPort = srv.address().port; cb && cb(); });
+  // Staly port -> staly origin (http://localhost:PORT). Dzieki temu Firebase utrzymuje sesje
+  // logowania miedzy uruchomieniami: token jest w IndexedDB/localStorage, a te sa zapisane
+  // per origin. Przy losowym porcie origin zmienial sie co start i trzeba bylo logowac sie od nowa.
+  const FIXED_PORT = 43117;
+  let triedRandom = false, done = false;
+  const fire = () => { if (!done) { done = true; cb && cb(); } };
+  const bind = (port) => {
+    srv.once("error", (e) => {
+      if (e && e.code === "EADDRINUSE" && !triedRandom) { triedRandom = true; bind(0); }
+      else { fire(); }
+    });
+    srv.listen(port, "127.0.0.1", () => { serverPort = srv.address().port; fire(); });
+  };
+  bind(FIXED_PORT);
 }
 
 /* ---- pliki przekazane z systemu (skojarzenie .bin / "Otworz za pomoca") ---- */
