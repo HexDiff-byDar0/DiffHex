@@ -559,6 +559,8 @@ button.danger{background:var(--diff);border-color:var(--diff);color:#fff;font-we
 #newLike button{padding:2px 8px;font-size:12.5px;font-family:var(--mono)}#newLike button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.newf .ferr{min-height:1.2em;margin:0}
 body.guest .needlogin,body.nopro .needpro,body.nomaps .needmaps{opacity:.42;filter:grayscale(.7);cursor:not-allowed}
 body.guest .needlogin:hover,body.nopro .needpro:hover,body.nomaps .needmaps:hover{opacity:.6}
+body.guest{-webkit-user-select:none;user-select:none}
+body.guest input,body.guest textarea,body.guest select,body.guest [contenteditable]{-webkit-user-select:text;user-select:text}
 .pill.pro{background:color-mix(in srgb,#d4a017 22%,transparent);color:#a07400;font-weight:700}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pill.pro{color:#f2c94c}}
 :root[data-theme="dark"] .pill.pro{color:#f2c94c}
@@ -20283,7 +20285,7 @@ const licActive=l=>!!l&&l.pro===true&&(licMs(l.until)==null||licMs(l.until)>Date
 const isPro=()=>!!cloud&&(isAdminNow()||licActive(lic));
 /* Mapy: osobne uprawnienie licenses/{uid}.maps – włącza administrator wybranym kontom, domyślnie wyłączone (niezależne od Pro) */
 const hasMaps=()=>!!cloud&&(isAdminNow()||(!!lic&&lic.maps===true));
-const paneLocked=p=>p.i>0&&(!cloud||(p.i===2&&!isPro()));
+const paneLocked=p=>false;   // rdzeń (okna A/B/C) dostępny dla wszystkich, także gości; zapis i tak blokuje save(), a kopiowanie – guestUi
 const fmtD=ts=>{try{const d=ts&&ts.toDate?ts.toDate():null;return d?d.toLocaleString(LOC,{dateStyle:"short",timeStyle:"short"}):"–"}catch(_){return "–"}};
 const AERR={"auth/invalid-email":_L("Niepoprawny adres e-mail."),"auth/missing-password":_L("Wpisz hasło."),"auth/weak-password":_L("Hasło musi mieć co najmniej 6 znaków."),
   "auth/email-already-in-use":_L("Na ten e-mail jest już konto – zaloguj się."),"auth/invalid-credential":_L("Zły e-mail lub hasło."),"auth/wrong-password":_L("Złe hasło."),
@@ -23240,6 +23242,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.68",_L("Nowy model dostępu. Bez logowania masz teraz pełny rdzeń: otwieranie plików, okna A/B/C, porównywanie, Przenieś 1:1, Identyfikatory i uruchamianie skryptów. Bez logowania wyłączone są tylko: zapis plików oraz kopiowanie (nie da się zaznaczyć ani skopiować przez Ctrl+C, nie działa menu prawego przycisku). Opcje „Mapy” i „Sumy kontrolne” są domyślnie ukryte – widać je dopiero po zalogowaniu i przyznaniu dostępu. AI oraz zapis skryptów i projektów na konto wymagają logowania.")],
   ["2.67",_L("Wersja na komputer: logowanie jest teraz zapamiętywane między uruchomieniami – nie trzeba logować się przy każdym starcie. Wcześniej program używał za każdym razem innego portu lokalnego, przez co sesja logowania Firebase (zapisywana osobno dla każdego adresu) znikała; teraz port jest stały.")],
   ["2.66",_L("Wersja na komputer: naprawione zamykanie programu krzyżykiem w prawym górnym rogu, gdy w którymś oknie jest otwarty plik. Wcześniej otwarty plik cicho blokował zamknięcie okna; teraz pojawia się pytanie „Zamknąć DiffHex?” (Zamknij / Anuluj).")],
   ["2.65",_L("Rozdzielone nazwy przenoszenia zmian, żeby nie myliły się ze sobą. Gdy źródłem są wczytane pliki A i B, moduł nazywa się teraz „Przenieś 1:1” (dawne „Przenieś wg kontekstu” na pasku i w oknie C oraz tytuł szybkiego okna). Gdy nanosisz zapisany projekt na plik (bez A i B) przez przycisk „Projekty”, moduł nazywa się „Przenoszenie wg kontekstu”. Zmiany możesz zapisać jako projekt w obu trybach.")],
@@ -23705,15 +23708,17 @@ function lockMsg(what){if(!cloud)guestMsg(what);else proMsg(what)}
 function mapsMsg(){toast(_L("🗺 Mapy są włączane przez administratora wybranym kontom. Jeśli chcesz z nich korzystać, napisz przyciskiem „💡 Sugestia”."))}
 /* trzy poziomy: gość (okno A), darmowe konto (A+B, zapis, kopiowanie, edycja), Pro (okno C, przenoszenie, projekty, skrypty, AI, identyfikatory) */
 function guestUi(){
-  const NEED_LOGIN=["#fillB",".swb","#invB","#copyHex","#lockB","#lockOffB","#cpyCard","[data-win=\"ab\"]"];
-  const NEED_PRO=["#scrCheck","#scrRun","#scrSave","#scrDel","#scrNew","#scrEx","#scrIm","#scrSample","#aiWrite","#aiExplain","#aiProvQuick",
-    "#idB","#projH","#ctxB","#projOpenB","#projSaveD","#xfer .xb","[data-win=\"ac\"]","[data-win=\"abc\"]"];
+  // Gość (niezalogowany) ma pełny rdzeń. Za logowaniem: kopiowanie oraz zapis skryptów/projektów na konto (zapis pliku blokuje save()). Za pro: AI. Mapy i Sumy kontrolne są UKRYTE bez dostępu.
+  const NEED_LOGIN=["#copyHex","#cpyCard","#projH","#projOpenB","#projSaveD","#scrSave","#scrDel","#scrEx","#scrIm"];
+  const NEED_PRO=["#aiWrite","#aiExplain","#aiProvQuick"];
   const g=!cloud,np=!!cloud&&!isPro();document.body.classList.toggle("guest",g);document.body.classList.toggle("nopro",np);
   NEED_LOGIN.forEach(sel=>document.querySelectorAll(sel).forEach(el=>{el.classList.add("needlogin");el.classList.remove("needpro");if(g)el.setAttribute("aria-disabled","true");else el.removeAttribute("aria-disabled")}));
   NEED_PRO.forEach(sel=>document.querySelectorAll(sel).forEach(el=>{el.classList.add("needlogin","needpro");if(g||np)el.setAttribute("aria-disabled","true");else el.removeAttribute("aria-disabled")}));
-  const nm=!!cloud&&!hasMaps();document.body.classList.toggle("nomaps",nm);
-  document.querySelectorAll("#mapB").forEach(el=>{el.classList.add("needlogin","needmaps");if(g||nm)el.setAttribute("aria-disabled","true");else el.removeAttribute("aria-disabled")});
-  if(!hasMaps()&&!$("#mapM").hidden)closeMap();
+  // Mapy i Sumy kontrolne: UKRYTE, chyba że użytkownik ma do nich dostęp (zalogowany + grant/admin)
+  const mv=hasMaps();
+  {const mb=$("#mapB");if(mb)mb.hidden=!mv;}
+  {const cb2=$("#csB");if(cb2)cb2.hidden=!mv;}
+  if(!mv){if($("#mapM")&&!$("#mapM").hidden)closeMap();if(typeof closeCs==="function"&&$("#csM")&&!$("#csM").hidden)closeCs();}
   panes.forEach(p=>{if(p.el)p.el.classList.toggle("plocked",paneLocked(p))});
 }
 /* kliknięcie zablokowanej funkcji: zamiast działania – informacja (przechwycone przed właściwą obsługą) */
@@ -23733,6 +23738,11 @@ document.addEventListener("click",e=>{
 },true);
 document.addEventListener("change",e=>{if((!cloud&&e.target.closest("body.guest .needlogin"))||(cloud&&!isPro()&&e.target.closest("body.nopro .needpro"))){e.preventDefault();e.stopImmediatePropagation()}},true);
 for(const ev of["dragover","drop"])document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest(".pane.plocked")){e.preventDefault();e.stopImmediatePropagation();if(ev==="drop")lockMsg(_L("Wczytywanie pliku do tego okna"))}},true);
+/* Gość: bez kopiowania – blokada Ctrl+C / zdarzenia copy i cut / menu prawego przycisku. Zalogowani kopiują normalnie. */
+document.addEventListener("copy",e=>{if(!cloud){e.preventDefault();}},true);
+document.addEventListener("cut",e=>{if(!cloud){e.preventDefault();}},true);
+document.addEventListener("contextmenu",e=>{if(!cloud){e.preventDefault();}},true);
+document.addEventListener("keydown",e=>{if(!cloud&&(e.ctrlKey||e.metaKey)){const k=(e.key||"").toLowerCase();if(k==="c"||k==="x"){const t=e.target;const typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable);if(!typing)e.preventDefault();}}},true);
 
 /* ---------- podpowiedzi w dymkach (po najechaniu, z opóźnieniem; można wyłączyć w „O programie”) ---------- */
 const TIPS={
