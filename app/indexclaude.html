@@ -804,7 +804,7 @@ header.bar{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--l
     </div></div>
     <div class="tg" data-grp="find"><span class="tg-grip" draggable="true" title="Przeciągnij, aby zmienić kolejność pasków albo przenieść je pod okna" aria-label="Przenieś pasek Szukaj">⠿</span><button type="button" class="tgh" aria-expanded="true" title="Zwiń lub rozwiń: skok pod adres, szukanie hex i tekstu">Szukaj</button><div class="tgb">
     <form id="gotoF"><input type="text" id="goto" placeholder="Adres hex, np. 1F40" aria-label="Idź do adresu"><button>Idź</button></form>
-    <form id="findF"><input type="text" id="find" placeholder="Hex, np. DE AD BE EF" aria-label="Szukaj bajtów hex"><button>Szukaj hex</button></form>
+    <form id="findF"><input type="text" id="find" placeholder="Hex, np. DE AD BE EF (maski: ?? 3? ?A)" aria-label="Szukaj bajtów hex"><button>Szukaj hex</button></form>
     <form id="findTF"><input type="text" id="findT" placeholder="Tekst, np. v1.02" aria-label="Szukaj tekstu"><label class="chk ci" title="Rozróżniaj wielkie i małe litery"><input type="checkbox" id="findCase"> Aa</label><button>Szukaj tekst</button></form>
     <form id="replF" title="Zamienia wszystkie wystąpienia szukanego ciągu hex na nowy. Oba ciągi muszą mieć tę samą długość (rozmiar pliku się nie zmienia)."><input type="text" id="replFrom" placeholder="Hex szukany, np. 00 0E" aria-label="Zamień – szukany hex"><span class="ra">→</span><input type="text" id="replTo" placeholder="Hex nowy (ta sama długość)" aria-label="Zamień – nowy hex"><button>Zamień</button></form>
     </div></div>
@@ -19798,19 +19798,31 @@ $("#ins").addEventListener("click",e=>{const c=e.target.closest("[data-copy]");i
 
 /* ---------- find / goto ---------- */
 const fold=v=>v>=65&&v<=90?v+32:v;
-function findBytes(p,pat,label,ci){
+/* parsuje ciąg hex z maskami: ?? = dowolny bajt, 3? / ?A = dowolny półbajt → {vals,mask,wild,hasAnchor} albo null */
+function parseHexPattern(q){
+  const c=q.replace(/0x/gi,"").replace(/[\s,;:]/g,"");
+  if(!c.length||c.length%2||!/^[0-9a-f?]+$/i.test(c))return null;
+  const n=c.length/2,vals=new Uint8Array(n),mask=new Uint8Array(n);let any=false,anc=false;
+  for(let i=0;i<n;i++){const hi=c[i*2],lo=c[i*2+1];let v=0,m=0;
+    if(hi!=="?"){v|=parseInt(hi,16)<<4;m|=0xF0}
+    if(lo!=="?"){v|=parseInt(lo,16);m|=0x0F}
+    vals[i]=v;mask[i]=m;if(m!==0xFF)any=true;if(m!==0)anc=true}
+  return{vals,mask,wild:any,hasAnchor:anc};
+}
+function findBytes(p,pat,label,ci,mask){
   const d=p.data,n=d.length,m=pat.length;if(!m||m>n)return false;
   if(ci)pat=pat.map(fold);
   const start=(p.sel?p.sel[0]:p.cur)+1;
-  for(let t=0;t<n;t++){const i=(start+t)%n;if(i+m>n)continue;let ok=true;for(let j=0;j<m;j++)if((ci?fold(d[i+j]):d[i+j])!==pat[j]){ok=false;break}
+  for(let t=0;t<n;t++){const i=(start+t)%n;if(i+m>n)continue;let ok=true;for(let j=0;j<m;j++){const dj=ci?fold(d[i+j]):d[i+j];if(mask?((dj&mask[j])!==(pat[j]&mask[j])):(dj!==pat[j])){ok=false;break}}
     if(ok){p.anchor=i;p.cur=i;p.sel=[i,i+m-1];p.nib=0;mirror(p);ensureVisible(p,true);updateAll();
       toast(_L`Znaleziono${label?" ("+label+")":""} w ${p.tag} @ 0x${hx(i,6)}${t+start>=n?_L(" (od początku pliku)"):""}`);return true}}
   return false;
 }
 $("#findF").addEventListener("submit",e=>{e.preventDefault();const q=$("#find").value.trim();if(!q)return;
-  const c=q.replace(/0x/gi,"").replace(/[\s,]/g,"");if(!/^([0-9a-f]{2})+$/i.test(c)){toast(_L("Wpisz pełne bajty hex, np. DE AD BE EF. Tekst wpisz w polu obok."));return}
-  const pat=c.match(/../g).map(x=>parseInt(x,16));
-  if(!findBytes(panes[act],pat,"hex"))toast(_L`Nie znaleziono ${q.toUpperCase()} w pliku ${panes[act].tag}.`)});
+  const pp=parseHexPattern(q);
+  if(!pp){toast(_L("Wpisz bajty hex, np. DE AD BE EF. Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt. Tekst wpisz w polu obok."));return}
+  if(!pp.hasAnchor){toast(_L("Wzorzec to same wildcardy – pasowałby wszędzie. Podaj choć jeden konkretny bajt lub półbajt."));return}
+  if(!findBytes(panes[act],pp.vals,pp.wild?_L("wzorzec"):"hex",false,pp.wild?pp.mask:null))toast(_L`Nie znaleziono ${q.toUpperCase()} w pliku ${panes[act].tag}.`)});
 $("#findTF").addEventListener("submit",e=>{e.preventDefault();const q=$("#findT").value;if(!q)return;
   const pat=[...new TextEncoder().encode(q)];
   if(!findBytes(panes[act],pat,_L("tekst"),!$("#findCase").checked))toast(_L`Nie znaleziono tekstu „${q}” w pliku ${panes[act].tag}.`)});
@@ -23383,6 +23395,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.74",_L("Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).")],
   ["2.73",_L("Dobór ustawień „Automatyczne” dla dużych plików dobiera teraz także łączenie zmian (pole „Łącz zmiany oddalone o mniej niż”), a nie tylko kontekst. Program sprawdza kilka wartości łączenia i wybiera tę, przy której rozstrzyga się najwięcej bajtów zmian; wynik i porównanie sprawdzonych wartości pokazuje pod przełącznikiem. Wcześniej na dużych plikach łączenie trzeba było ustawiać ręcznie – automat tylko pilnował, żeby bloków nie było za dużo.")],
   ["2.72",_L("Przenoszenie wg kontekstu – lepsze wskazówki w trudnych miejscach. 1) Gdy niezmienione fragmenty przed zmianą i za nią wskazują w pliku docelowym dwa różne przesunięcia (czyli między nimi coś wstawiono lub usunięto), program mówi to wprost: „region przebudowany” i podaje oba przesunięcia, zamiast ogólnego „sprawdź ręcznie”. 2) W oknie „Sprawdź ręcznie” jest nowy, rozwijany podgląd „🧭 Dopasowanie” – bajtowe zestawienie oryginału z plikiem docelowym w tym miejscu (zgodne / inne / wstawione / usunięte, z adresami), żeby od razu było widać, jak dane się odwzorowują. Dla regionów przebudowanych podgląd rozwija się sam.")],
   ["2.71",_L("Wyszukiwanie zaznaczonego ciągu pod prawym przyciskiem (z 2.70) radzi sobie teraz z wieloma trafieniami. Gdy ciąg jest w drugim oknie tylko raz – jak dotąd. Gdy trafień jest kilka (do 12) – menu pokazuje listę adresów z przesunięciem, a najbliższe adresowi zaznaczenia jest oznaczone; klikasz właściwe. Gdy jest ich dużo – okna ustawiają się od razu na najbliższym, a u góry pojawia się pasek „Trafienie k z N” z przyciskami ◂ ▸ do przeskakiwania między trafieniami (każde na nowo wyrównuje i blokuje okna). Przy ciągu mało charakterystycznym (np. same zera) program prosi o dłuższy, bardziej unikalny fragment.")],
@@ -23571,6 +23584,12 @@ const CHANGELOG=[
 "Porównanie łączeń":"Comparison of merge gaps",
 "<b>Duży plik – szybki tryb.</b> Ustawiono kontekst 8 B i dobrane łączenie ⟦0⟧ – ⟦1⟧ bloków (bez łączenia byłoby ⟦2⟧). Pewne ⟦3⟧, bez akcji ⟦4⟧, do sprawdzenia ⟦5⟧. Drobniejszy albo grubszy podział ustawisz ręcznie. Dla plików o tym samym układzie najszybsze jest „⇥ Nanieś wg wyrównania”.":"<b>Large file – fast mode.</b> Context set to 8 B and the merge gap chosen automatically ⟦0⟧ – ⟦1⟧ blocks (without merging it would be ⟦2⟧). Certain ⟦3⟧, no action ⟦4⟧, to check ⟦5⟧. Set a finer or coarser split manually. For files with the same layout, “⇥ Apply by alignment” is fastest.",
 "Dobór ustawień „Automatyczne” dla dużych plików dobiera teraz także łączenie zmian (pole „Łącz zmiany oddalone o mniej niż”), a nie tylko kontekst. Program sprawdza kilka wartości łączenia i wybiera tę, przy której rozstrzyga się najwięcej bajtów zmian; wynik i porównanie sprawdzonych wartości pokazuje pod przełącznikiem. Wcześniej na dużych plikach łączenie trzeba było ustawiać ręcznie – automat tylko pilnował, żeby bloków nie było za dużo.":"The “Automatic” settings for large files now also tune the merge gap (the “Merge changes closer than” field), not just the context. The program checks several merge values and picks the one that resolves the most change bytes; the result and a comparison of the checked values are shown under the switch. Previously, on large files the merge gap had to be set by hand – the automatic mode only kept the number of blocks from growing too large."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{
+"Wpisz bajty hex, np. DE AD BE EF. Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt. Tekst wpisz w polu obok.":"Enter hex bytes, e.g. DE AD BE EF. Masks: ?? = any byte, 3? or ?A = any nibble. Type text in the field next to it.",
+"Wzorzec to same wildcardy – pasowałby wszędzie. Podaj choć jeden konkretny bajt lub półbajt.":"The pattern is all wildcards – it would match everywhere. Give at least one concrete byte or nibble.",
+"wzorzec":"pattern",
+"Ciąg bajtów w hex do wyszukania, np. DE AD BE EF (spacje dowolne). Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt – np. 3A ?? 02 ?? znajdzie wzorzec niezależnie od zmiennych bajtów.":"Hex byte string to search for, e.g. DE AD BE EF (spaces optional). Masks: ?? = any byte, 3? or ?A = any nibble – e.g. 3A ?? 02 ?? finds the pattern regardless of the variable bytes.",
+"Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).":"Hex search with masks (wildcards). In the “Search hex” field you can type ?? instead of a whole byte, or 3? / ?A instead of a single nibble – e.g. “3A ?? 02 ??” finds that pattern regardless of the variable bytes. Handy for finding the same table/record in another software version where some values differ. Without any ? it works as before (full bytes)."});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
@@ -23912,7 +23931,7 @@ const TIPS={
   "[data-win=abc]":_L("Wszystkie okna: A i B do porównania, C jako plik docelowy."),
   "#goto":_L("Adres w hex (np. 1F40) – Enter albo „Idź” przenosi kursor w aktywnym oknie."),
   "#gotoF button":_L("Przejdź pod wpisany adres."),
-  "#find":_L("Ciąg bajtów w hex do wyszukania, np. DE AD BE EF (spacje dowolne)."),
+  "#find":_L("Ciąg bajtów w hex do wyszukania, np. DE AD BE EF (spacje dowolne). Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt – np. 3A ?? 02 ?? znajdzie wzorzec niezależnie od zmiennych bajtów."),
   "#findF button":_L("Szukaj bajtów hex w aktywnym oknie – kolejne kliknięcie znajduje następne wystąpienie."),
   "#findT":_L("Tekst do wyszukania (bez cudzysłowów), np. numer oprogramowania."),
   "#findTF button":_L("Szukaj tekstu w aktywnym oknie – kolejne kliknięcie znajduje następne wystąpienie."),
