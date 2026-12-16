@@ -53,6 +53,11 @@ body.cauto.chid::before{content:"";position:fixed;left:0;right:0;top:0;height:4p
 .brand .chk{font-size:13px;color:var(--muted)}
 .brand{display:flex;align-items:center;gap:8px;width:100%}
 .barsep{align-self:center;width:1px;height:18px;background:var(--line);margin:0 2px;opacity:.6;flex:0 0 auto}
+.seqmenu{position:fixed;z-index:120;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.28);padding:4px;min-width:230px;display:flex;flex-direction:column;gap:2px}
+.seqmenu .seqmenu-h{font-size:12px;color:var(--muted);padding:5px 8px 3px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.seqmenu button{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:7px 10px;font-size:13px;white-space:nowrap}
+.seqmenu button:hover,.seqmenu button:focus-visible{background:var(--sel)}
+.seqmenu .seqmenu-n{font-size:12px;color:var(--muted);padding:6px 8px}
 .barspring{flex:1 1 auto;min-width:6px}
 .scrb.prim{background:color-mix(in srgb,var(--accent) 14%,transparent)}.brandmark{height:30px;width:auto;flex:0 0 auto;margin-right:2px}.brandlogo{height:44px;width:auto;flex:0 0 auto;display:block}
 .brand h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.01em}
@@ -19402,6 +19407,7 @@ function ensureVisible(p,center){
 }
 function mdown(p,e){
   if(paneLocked(p))return;
+  if(e.button!==0)return;/* prawy/środkowy przycisk nie przesuwa kursora ani nie kasuje zaznaczenia (menu kontekstowe) */
   const t=e.target.closest("[data-o]");if(!t)return;
   e.preventDefault();p.view.focus({preventScroll:true});setActive(p.i);
   p.mode=t.dataset.a?"ascii":"hex";
@@ -19869,6 +19875,47 @@ function lockShift(){
 $("#lockB").addEventListener("click",()=>setLock(!scrollLock));
 $("#lockOffB").addEventListener("click",lockShift);
 $("#lockAlignB").addEventListener("click",()=>setLock(true));
+/* ---- menu pod prawym przyciskiem: wyszukaj zaznaczony ciąg w innym oknie i zablokuj z przesunięciem ---- */
+function seqFind(hay,needle,from){const n=needle.length;if(!n)return -1;const L=hay.length-n,f=needle[0];
+  for(let i=from|0;i<=L;i++){if(hay[i]!==f)continue;let ok=true;for(let k=1;k<n;k++)if(hay[i+k]!==needle[k]){ok=false;break}if(ok)return i}return -1}
+function seqCount(hay,needle,cap){let c=0,i=0,j;while((j=seqFind(hay,needle,i))>=0){c++;if(c>=cap)break;i=j+1}return c}
+function seqAlignLock(S,T,aS,aT,len){
+  const dRows=Math.floor(aT/ROWB)-Math.floor(aS/ROWB);
+  shiftRows=[0,0,0];shiftRows[S.i]=0;shiftRows[T.i]=dRows;
+  scrollLock=true;savePref("lock",true);
+  S.cur=S.anchor=aS;S.sel=[aS,aS+len-1];S.nib=0;
+  T.cur=T.anchor=aT;T.sel=[aT,aT+len-1];T.nib=0;
+  const topRow=Math.max(0,Math.floor(aS/ROWB)-4);S.view.scrollTop=topRow*RH;
+  others(S).forEach(o=>{o.view.scrollTop=peerTop(S,o)});
+  act=S.i;lockUi();updateAll()}
+function seqSearchTo(S,T){
+  if(!S.sel){toast(_L("Najpierw zaznacz ciąg bajtów w oknie."));return}
+  if(!T.data.length){toast(_L`W oknie ${T.tag} nie ma wczytanego pliku.`);return}
+  const a0=S.sel[0],len=S.sel[1]-a0+1;
+  if(len>T.data.length){toast(_L`Zaznaczenie (${len} B) jest dłuższe niż plik w oknie ${T.tag}.`);return}
+  const needle=S.data.subarray(a0,a0+len),at=seqFind(T.data,needle,0);
+  if(at<0){toast(_L`Nie znaleziono zaznaczonego ciągu (${len} B) w oknie ${T.tag}.`);return}
+  const cnt=seqCount(T.data,needle,99);seqAlignLock(S,T,a0,at,len);
+  const dB=at-a0,off=dB===0?_L("bez przesunięcia"):(dB>0?"+0x"+hx(dB,1):"−0x"+hx(Math.abs(dB),1));
+  toast(_L`Znaleziono w oknie ${T.tag} pod 0x${hx(at,6)} (${off})${cnt>1?_L` – ${cnt>=99?"99+":String(cnt)} wystąpień, ustawiono na pierwsze`:""}. Okna zablokowane z przesunięciem.`)}
+let seqMenuEl=null;
+function closeSeqMenu(){if(seqMenuEl){seqMenuEl.remove();seqMenuEl=null;document.removeEventListener("pointerdown",seqMenuAway,true);document.removeEventListener("keydown",seqMenuKey,true)}}
+function seqMenuAway(e){if(seqMenuEl&&!seqMenuEl.contains(e.target))closeSeqMenu()}
+function seqMenuKey(e){if(e.key==="Escape"){e.stopPropagation();closeSeqMenu()}}
+function openSeqMenu(x,y,S){
+  closeSeqMenu();const len=S.sel[1]-S.sel[0]+1,tgts=panes.filter(q=>q!==S&&shown(q)&&q.data.length);
+  const m=document.createElement("div");m.className="seqmenu";m.setAttribute("role","menu");
+  let html=`<div class="seqmenu-h">${_L`Zaznaczono ${len} B w oknie ${S.tag}`}</div>`;
+  if(tgts.length)tgts.forEach(T=>{html+=`<button type="button" role="menuitem" data-seqt="${T.i}">${esc(_L`🔎 Wyszukaj zaznaczony ciąg w ${T.tag}`)}</button>`});
+  else html+=`<div class="seqmenu-n">${esc(_L("Brak innego wczytanego okna do wyszukania."))}</div>`;
+  m.innerHTML=html;document.body.appendChild(m);
+  const r=m.getBoundingClientRect();m.style.left=Math.min(x,innerWidth-r.width-6)+"px";m.style.top=Math.min(y,innerHeight-r.height-6)+"px";
+  m.addEventListener("click",e=>{const b=e.target.closest("[data-seqt]");if(!b)return;const T=panes[+b.dataset.seqt];closeSeqMenu();seqSearchTo(S,T)});
+  seqMenuEl=m;setTimeout(()=>{document.addEventListener("pointerdown",seqMenuAway,true);document.addEventListener("keydown",seqMenuKey,true)},0)}
+document.addEventListener("contextmenu",e=>{
+  const S=panes.find(q=>q.view&&q.view.contains(e.target));
+  if(!S||!S.data.length||!S.sel||paneLocked(S))return;
+  e.preventDefault();e.stopPropagation();openSeqMenu(e.clientX,e.clientY,S)},true);
 function setLay(v){lay=v;try{localStorage.setItem("hexdiff-layout",v)}catch(_){}
   layout();const p=panes[act];if(scrollLock)others(p).forEach(o=>o.view.scrollTop=peerTop(p,o));ensureVisible(p);updateAll()}
 $("#laySeg").addEventListener("click",e=>{const b=e.target.closest("[data-lay]");if(b)setLay(b.dataset.lay)});
@@ -23251,6 +23298,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.70",_L("Nowość: w oknie hex zaznacz ciąg bajtów myszą i kliknij prawym przyciskiem – w menu wybierzesz „🔎 Wyszukaj zaznaczony ciąg w B” (albo w C/A, zależnie od wczytanych okien). Program znajduje ten ciąg w drugim oknie, ustawia oba okna równo względem dopasowanych bajtów i blokuje przewijanie z wyliczonym przesunięciem (jak „🔗 Zablokuj z przesunięciem”). Dopasowane bajty są zaznaczone w obu oknach, a komunikat pokazuje adres i przesunięcie. Przydaje się, gdy ten sam fragment w innej wersji softu leży pod innym adresem.")],
   ["2.69",_L("Panel administratora → Projekty: w sekcji „Projekty użytkowników” każdy projekt ma teraz przycisk „🗑 Usuń”, który kasuje go bezpowrotnie (po potwierdzeniu). Usuwa projekt z konta właściciela, a gdy był publiczny – także jego kopię widoczną dla innych. Kopia w bibliotece, jeśli istnieje, zostaje (oznaczona jako „brak źródła”).")],
   ["2.68",_L("Nowy model dostępu. Bez logowania masz teraz pełny rdzeń: otwieranie plików, okna A/B/C, porównywanie, Przenieś 1:1, Identyfikatory i uruchamianie skryptów. Bez logowania wyłączone są tylko: zapis plików oraz kopiowanie (nie da się zaznaczyć ani skopiować przez Ctrl+C, nie działa menu prawego przycisku). Opcje „Mapy” i „Sumy kontrolne” są domyślnie ukryte – widać je dopiero po zalogowaniu i przyznaniu dostępu. AI oraz zapis skryptów i projektów na konto wymagają logowania.")],
   ["2.67",_L("Wersja na komputer: logowanie jest teraz zapamiętywane między uruchomieniami – nie trzeba logować się przy każdym starcie. Wcześniej program używał za każdym razem innego portu lokalnego, przez co sesja logowania Firebase (zapisywana osobno dla każdego adresu) znikała; teraz port jest stały.")],
@@ -23424,6 +23472,7 @@ const CHANGELOG=[
   ["1.0",_L("Edytor hex z porównaniem A | B, sumy kontrolne zaznaczenia, inspektor, wyszukiwanie i zapis.")],
 ];
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"🗑 Usuń":"🗑 Delete","Usuń projekt użytkownika – bezpowrotnie":"Delete the user's project – permanently","Nie udało się usunąć projektu: ":"Could not delete the project: "," – zaktualizuj reguły Firestore (users/{uid}/projects).":" – update the Firestore rules (users/{uid}/projects).","Usunięto projekt „⟦0⟧” (⟦1⟧).":"Deleted project “⟦0⟧” (⟦1⟧).","Panel administratora → Projekty: w sekcji „Projekty użytkowników” każdy projekt ma teraz przycisk „🗑 Usuń”, który kasuje go bezpowrotnie (po potwierdzeniu). Usuwa projekt z konta właściciela, a gdy był publiczny – także jego kopię widoczną dla innych. Kopia w bibliotece, jeśli istnieje, zostaje (oznaczona jako „brak źródła”).":"Admin panel → Projects: in the “Users’ projects” section every project now has a “🗑 Delete” button that removes it permanently (after confirmation). It deletes the project from the owner's account and, if it was public, its copy visible to others too. A library copy, if any, stays (marked as “no source”)."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Najpierw zaznacz ciąg bajtów w oknie.":"Select a byte sequence in the window first.","W oknie ⟦0⟧ nie ma wczytanego pliku.":"Window ⟦0⟧ has no file loaded.","Zaznaczenie (⟦0⟧ B) jest dłuższe niż plik w oknie ⟦1⟧.":"The selection (⟦0⟧ B) is longer than the file in window ⟦1⟧.","Nie znaleziono zaznaczonego ciągu (⟦0⟧ B) w oknie ⟦1⟧.":"The selected sequence (⟦0⟧ B) was not found in window ⟦1⟧.","bez przesunięcia":"no offset"," – ⟦0⟧ wystąpień, ustawiono na pierwsze":" – ⟦0⟧ occurrences, set to the first one","Znaleziono w oknie ⟦0⟧ pod 0x⟦1⟧ (⟦2⟧)⟦3⟧. Okna zablokowane z przesunięciem.":"Found in window ⟦0⟧ at 0x⟦1⟧ (⟦2⟧)⟦3⟧. Windows locked with offset.","Zaznaczono ⟦0⟧ B w oknie ⟦1⟧":"Selected ⟦0⟧ B in window ⟦1⟧","🔎 Wyszukaj zaznaczony ciąg w ⟦0⟧":"🔎 Find the selected sequence in ⟦0⟧","Brak innego wczytanego okna do wyszukania.":"No other loaded window to search in.","Nowość: w oknie hex zaznacz ciąg bajtów myszą i kliknij prawym przyciskiem – w menu wybierzesz „🔎 Wyszukaj zaznaczony ciąg w B” (albo w C/A, zależnie od wczytanych okien). Program znajduje ten ciąg w drugim oknie, ustawia oba okna równo względem dopasowanych bajtów i blokuje przewijanie z wyliczonym przesunięciem (jak „🔗 Zablokuj z przesunięciem”). Dopasowane bajty są zaznaczone w obu oknach, a komunikat pokazuje adres i przesunięcie. Przydaje się, gdy ten sam fragment w innej wersji softu leży pod innym adresem.":"New: in a hex window select a byte sequence with the mouse and right-click – the menu offers “🔎 Find the selected sequence in B” (or in C/A, depending on the loaded windows). The program finds that sequence in the other window, aligns both windows on the matched bytes and locks scrolling with the computed offset (like “🔗 Lock with offset”). The matched bytes are selected in both windows, and the message shows the address and the offset. Handy when the same fragment sits at a different address in another software version."});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
