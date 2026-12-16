@@ -58,6 +58,10 @@ body.cauto.chid::before{content:"";position:fixed;left:0;right:0;top:0;height:4p
 .seqmenu button{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:7px 10px;font-size:13px;white-space:nowrap}
 .seqmenu button:hover,.seqmenu button:focus-visible{background:var(--sel)}
 .seqmenu .seqmenu-n{font-size:12px;color:var(--muted);padding:6px 8px}
+.seqmenu .seqmenu-o{color:var(--muted);font-size:12px}
+.seqnav{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:121;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.28);padding:5px 8px;font-size:13px}
+.seqnav .seqnav-t{padding:0 4px;white-space:nowrap}
+.seqnav button{padding:3px 9px}
 .barspring{flex:1 1 auto;min-width:6px}
 .scrb.prim{background:color-mix(in srgb,var(--accent) 14%,transparent)}.brandmark{height:30px;width:auto;flex:0 0 auto;margin-right:2px}.brandlogo{height:44px;width:auto;flex:0 0 auto;display:block}
 .brand h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.01em}
@@ -19878,7 +19882,8 @@ $("#lockAlignB").addEventListener("click",()=>setLock(true));
 /* ---- menu pod prawym przyciskiem: wyszukaj zaznaczony ciąg w innym oknie i zablokuj z przesunięciem ---- */
 function seqFind(hay,needle,from){const n=needle.length;if(!n)return -1;const L=hay.length-n,f=needle[0];
   for(let i=from|0;i<=L;i++){if(hay[i]!==f)continue;let ok=true;for(let k=1;k<n;k++)if(hay[i+k]!==needle[k]){ok=false;break}if(ok)return i}return -1}
-function seqCount(hay,needle,cap){let c=0,i=0,j;while((j=seqFind(hay,needle,i))>=0){c++;if(c>=cap)break;i=j+1}return c}
+function seqFindAll(hay,needle,cap){const out=[];let i=0,j;while((j=seqFind(hay,needle,i))>=0){out.push(j);if(out.length>=cap)break;i=j+1}return out}
+function seqOff(dB){return dB===0?_L("bez przesunięcia"):(dB>0?"+0x"+hx(dB,1):"−0x"+hx(Math.abs(dB),1))}
 function seqAlignLock(S,T,aS,aT,len){
   const dRows=Math.floor(aT/ROWB)-Math.floor(aS/ROWB);
   shiftRows=[0,0,0];shiftRows[S.i]=0;shiftRows[T.i]=dRows;
@@ -19888,17 +19893,43 @@ function seqAlignLock(S,T,aS,aT,len){
   const topRow=Math.max(0,Math.floor(aS/ROWB)-4);S.view.scrollTop=topRow*RH;
   others(S).forEach(o=>{o.view.scrollTop=peerTop(S,o)});
   act=S.i;lockUi();updateAll()}
+const SEQ_CAP=4000,SEQ_LISTMAX=12;
 function seqSearchTo(S,T){
+  closeSeqNav();
   if(!S.sel){toast(_L("Najpierw zaznacz ciąg bajtów w oknie."));return}
   if(!T.data.length){toast(_L`W oknie ${T.tag} nie ma wczytanego pliku.`);return}
   const a0=S.sel[0],len=S.sel[1]-a0+1;
   if(len>T.data.length){toast(_L`Zaznaczenie (${len} B) jest dłuższe niż plik w oknie ${T.tag}.`);return}
-  const needle=S.data.subarray(a0,a0+len),at=seqFind(T.data,needle,0);
-  if(at<0){toast(_L`Nie znaleziono zaznaczonego ciągu (${len} B) w oknie ${T.tag}.`);return}
-  const cnt=seqCount(T.data,needle,99);seqAlignLock(S,T,a0,at,len);
-  const dB=at-a0,off=dB===0?_L("bez przesunięcia"):(dB>0?"+0x"+hx(dB,1):"−0x"+hx(Math.abs(dB),1));
-  toast(_L`Znaleziono w oknie ${T.tag} pod 0x${hx(at,6)} (${off})${cnt>1?_L` – ${cnt>=99?"99+":String(cnt)} wystąpień, ustawiono na pierwsze`:""}. Okna zablokowane z przesunięciem.`)}
-let seqMenuEl=null;
+  const needle=S.data.subarray(a0,a0+len),ms=seqFindAll(T.data,needle,SEQ_CAP);
+  if(!ms.length){toast(_L`Nie znaleziono zaznaczonego ciągu (${len} B) w oknie ${T.tag}.`);return}
+  let near=0,bd=Infinity;for(let k=0;k<ms.length;k++){const d=Math.abs(ms[k]-a0);if(d<bd){bd=d;near=k}}
+  if(ms.length===1){seqAlignLock(S,T,a0,ms[0],len);toast(_L`Znaleziono w oknie ${T.tag} pod 0x${hx(ms[0],6)} (${seqOff(ms[0]-a0)}). Okna zablokowane z przesunięciem.`);return}
+  if(ms.length<=SEQ_LISTMAX){openSeqPick(S,T,a0,len,ms,near);return}
+  seqAlignLock(S,T,a0,ms[near],len);openSeqNav(S,T,a0,len,ms,near);
+  if(ms.length>=SEQ_CAP)toast(_L`Ciąg mało charakterystyczny – ${SEQ_CAP}+ trafień. Zaznacz dłuższy, bardziej unikalny fragment albo przeskakuj ◂ ▸.`)}
+function openSeqPick(S,T,a0,len,ms,near){
+  closeSeqMenu();
+  const m=document.createElement("div");m.className="seqmenu";m.setAttribute("role","menu");
+  let html=`<div class="seqmenu-h">${_L`${ms.length} trafień w oknie ${T.tag} – wybierz`}</div>`;
+  ms.forEach((pos,k)=>{html+=`<button type="button" role="menuitem" data-seqp="${k}">0x${hx(pos,6)} <span class="seqmenu-o">(${esc(seqOff(pos-a0))})${k===near?esc(_L(" · najbliższe")):""}</span></button>`});
+  m.innerHTML=html;document.body.appendChild(m);seqPlace(m);
+  m.addEventListener("click",e=>{const b=e.target.closest("[data-seqp]");if(!b)return;const k=+b.dataset.seqp;closeSeqMenu();seqAlignLock(S,T,a0,ms[k],len);toast(_L`Trafienie ${k+1} z ${ms.length}: 0x${hx(ms[k],6)} (${seqOff(ms[k]-a0)}). Okna zablokowane z przesunięciem.`)});
+  seqMenuEl=m;setTimeout(()=>{document.addEventListener("pointerdown",seqMenuAway,true);document.addEventListener("keydown",seqMenuKey,true)},0)}
+let seqNavEl=null,seqNavS=null;
+function closeSeqNav(){if(seqNavEl){seqNavEl.remove();seqNavEl=null;seqNavS=null;document.removeEventListener("keydown",seqNavKey,true)}}
+function seqNavKey(e){if(seqNavEl&&e.key==="Escape"){e.stopPropagation();closeSeqNav()}}
+function seqNavGo(d){const s=seqNavS;if(!s)return;s.idx=(s.idx+d+s.ms.length)%s.ms.length;seqAlignLock(s.S,s.T,s.a0,s.ms[s.idx],s.len);seqNavRender()}
+function seqNavRender(){const s=seqNavS;if(!s||!seqNavEl)return;const pos=s.ms[s.idx],n=s.ms.length>=SEQ_CAP?SEQ_CAP+"+":String(s.ms.length);
+  seqNavEl.querySelector(".seqnav-t").innerHTML=_L`Trafienie <b>${String(s.idx+1)}</b> z ${n} · 0x${hx(pos,6)} · ${esc(seqOff(pos-s.a0))}`}
+function openSeqNav(S,T,a0,len,ms,idx){
+  closeSeqNav();seqNavS={S,T,a0,len,ms,idx};
+  const b=document.createElement("div");b.className="seqnav";
+  b.innerHTML=`<span class="seqnav-t"></span><button type="button" data-seqn="-1" title="${esc(_L("Poprzednie trafienie"))}">◂</button><button type="button" data-seqn="1" title="${esc(_L("Następne trafienie"))}">▸</button><button type="button" data-seqn="x" title="${esc(_L("Zamknij"))}">✕</button>`;
+  document.body.appendChild(b);seqNavEl=b;seqNavRender();
+  b.addEventListener("click",e=>{const t=e.target.closest("[data-seqn]");if(!t)return;const v=t.dataset.seqn;if(v==="x")closeSeqNav();else seqNavGo(+v)});
+  document.addEventListener("keydown",seqNavKey,true)}
+let seqMenuEl=null,seqAt=null;
+function seqPlace(m){const r=m.getBoundingClientRect(),x=seqAt?seqAt.x:40,y=seqAt?seqAt.y:40;m.style.left=Math.min(x,innerWidth-r.width-6)+"px";m.style.top=Math.min(y,innerHeight-r.height-6)+"px"}
 function closeSeqMenu(){if(seqMenuEl){seqMenuEl.remove();seqMenuEl=null;document.removeEventListener("pointerdown",seqMenuAway,true);document.removeEventListener("keydown",seqMenuKey,true)}}
 function seqMenuAway(e){if(seqMenuEl&&!seqMenuEl.contains(e.target))closeSeqMenu()}
 function seqMenuKey(e){if(e.key==="Escape"){e.stopPropagation();closeSeqMenu()}}
@@ -19908,8 +19939,7 @@ function openSeqMenu(x,y,S){
   let html=`<div class="seqmenu-h">${_L`Zaznaczono ${len} B w oknie ${S.tag}`}</div>`;
   if(tgts.length)tgts.forEach(T=>{html+=`<button type="button" role="menuitem" data-seqt="${T.i}">${esc(_L`🔎 Wyszukaj zaznaczony ciąg w ${T.tag}`)}</button>`});
   else html+=`<div class="seqmenu-n">${esc(_L("Brak innego wczytanego okna do wyszukania."))}</div>`;
-  m.innerHTML=html;document.body.appendChild(m);
-  const r=m.getBoundingClientRect();m.style.left=Math.min(x,innerWidth-r.width-6)+"px";m.style.top=Math.min(y,innerHeight-r.height-6)+"px";
+  m.innerHTML=html;document.body.appendChild(m);seqAt={x,y};seqPlace(m);
   m.addEventListener("click",e=>{const b=e.target.closest("[data-seqt]");if(!b)return;const T=panes[+b.dataset.seqt];closeSeqMenu();seqSearchTo(S,T)});
   seqMenuEl=m;setTimeout(()=>{document.addEventListener("pointerdown",seqMenuAway,true);document.addEventListener("keydown",seqMenuKey,true)},0)}
 document.addEventListener("contextmenu",e=>{
@@ -23298,6 +23328,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.71",_L("Wyszukiwanie zaznaczonego ciągu pod prawym przyciskiem (z 2.70) radzi sobie teraz z wieloma trafieniami. Gdy ciąg jest w drugim oknie tylko raz – jak dotąd. Gdy trafień jest kilka (do 12) – menu pokazuje listę adresów z przesunięciem, a najbliższe adresowi zaznaczenia jest oznaczone; klikasz właściwe. Gdy jest ich dużo – okna ustawiają się od razu na najbliższym, a u góry pojawia się pasek „Trafienie k z N” z przyciskami ◂ ▸ do przeskakiwania między trafieniami (każde na nowo wyrównuje i blokuje okna). Przy ciągu mało charakterystycznym (np. same zera) program prosi o dłuższy, bardziej unikalny fragment.")],
   ["2.70",_L("Nowość: w oknie hex zaznacz ciąg bajtów myszą i kliknij prawym przyciskiem – w menu wybierzesz „🔎 Wyszukaj zaznaczony ciąg w B” (albo w C/A, zależnie od wczytanych okien). Program znajduje ten ciąg w drugim oknie, ustawia oba okna równo względem dopasowanych bajtów i blokuje przewijanie z wyliczonym przesunięciem (jak „🔗 Zablokuj z przesunięciem”). Dopasowane bajty są zaznaczone w obu oknach, a komunikat pokazuje adres i przesunięcie. Przydaje się, gdy ten sam fragment w innej wersji softu leży pod innym adresem.")],
   ["2.69",_L("Panel administratora → Projekty: w sekcji „Projekty użytkowników” każdy projekt ma teraz przycisk „🗑 Usuń”, który kasuje go bezpowrotnie (po potwierdzeniu). Usuwa projekt z konta właściciela, a gdy był publiczny – także jego kopię widoczną dla innych. Kopia w bibliotece, jeśli istnieje, zostaje (oznaczona jako „brak źródła”).")],
   ["2.68",_L("Nowy model dostępu. Bez logowania masz teraz pełny rdzeń: otwieranie plików, okna A/B/C, porównywanie, Przenieś 1:1, Identyfikatory i uruchamianie skryptów. Bez logowania wyłączone są tylko: zapis plików oraz kopiowanie (nie da się zaznaczyć ani skopiować przez Ctrl+C, nie działa menu prawego przycisku). Opcje „Mapy” i „Sumy kontrolne” są domyślnie ukryte – widać je dopiero po zalogowaniu i przyznaniu dostępu. AI oraz zapis skryptów i projektów na konto wymagają logowania.")],
@@ -23473,6 +23504,7 @@ const CHANGELOG=[
 ];
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"🗑 Usuń":"🗑 Delete","Usuń projekt użytkownika – bezpowrotnie":"Delete the user's project – permanently","Nie udało się usunąć projektu: ":"Could not delete the project: "," – zaktualizuj reguły Firestore (users/{uid}/projects).":" – update the Firestore rules (users/{uid}/projects).","Usunięto projekt „⟦0⟧” (⟦1⟧).":"Deleted project “⟦0⟧” (⟦1⟧).","Panel administratora → Projekty: w sekcji „Projekty użytkowników” każdy projekt ma teraz przycisk „🗑 Usuń”, który kasuje go bezpowrotnie (po potwierdzeniu). Usuwa projekt z konta właściciela, a gdy był publiczny – także jego kopię widoczną dla innych. Kopia w bibliotece, jeśli istnieje, zostaje (oznaczona jako „brak źródła”).":"Admin panel → Projects: in the “Users’ projects” section every project now has a “🗑 Delete” button that removes it permanently (after confirmation). It deletes the project from the owner's account and, if it was public, its copy visible to others too. A library copy, if any, stays (marked as “no source”)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Najpierw zaznacz ciąg bajtów w oknie.":"Select a byte sequence in the window first.","W oknie ⟦0⟧ nie ma wczytanego pliku.":"Window ⟦0⟧ has no file loaded.","Zaznaczenie (⟦0⟧ B) jest dłuższe niż plik w oknie ⟦1⟧.":"The selection (⟦0⟧ B) is longer than the file in window ⟦1⟧.","Nie znaleziono zaznaczonego ciągu (⟦0⟧ B) w oknie ⟦1⟧.":"The selected sequence (⟦0⟧ B) was not found in window ⟦1⟧.","bez przesunięcia":"no offset"," – ⟦0⟧ wystąpień, ustawiono na pierwsze":" – ⟦0⟧ occurrences, set to the first one","Znaleziono w oknie ⟦0⟧ pod 0x⟦1⟧ (⟦2⟧)⟦3⟧. Okna zablokowane z przesunięciem.":"Found in window ⟦0⟧ at 0x⟦1⟧ (⟦2⟧)⟦3⟧. Windows locked with offset.","Zaznaczono ⟦0⟧ B w oknie ⟦1⟧":"Selected ⟦0⟧ B in window ⟦1⟧","🔎 Wyszukaj zaznaczony ciąg w ⟦0⟧":"🔎 Find the selected sequence in ⟦0⟧","Brak innego wczytanego okna do wyszukania.":"No other loaded window to search in.","Nowość: w oknie hex zaznacz ciąg bajtów myszą i kliknij prawym przyciskiem – w menu wybierzesz „🔎 Wyszukaj zaznaczony ciąg w B” (albo w C/A, zależnie od wczytanych okien). Program znajduje ten ciąg w drugim oknie, ustawia oba okna równo względem dopasowanych bajtów i blokuje przewijanie z wyliczonym przesunięciem (jak „🔗 Zablokuj z przesunięciem”). Dopasowane bajty są zaznaczone w obu oknach, a komunikat pokazuje adres i przesunięcie. Przydaje się, gdy ten sam fragment w innej wersji softu leży pod innym adresem.":"New: in a hex window select a byte sequence with the mouse and right-click – the menu offers “🔎 Find the selected sequence in B” (or in C/A, depending on the loaded windows). The program finds that sequence in the other window, aligns both windows on the matched bytes and locks scrolling with the computed offset (like “🔗 Lock with offset”). The matched bytes are selected in both windows, and the message shows the address and the offset. Handy when the same fragment sits at a different address in another software version."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Wyszukiwanie zaznaczonego ciągu pod prawym przyciskiem (z 2.70) radzi sobie teraz z wieloma trafieniami. Gdy ciąg jest w drugim oknie tylko raz – jak dotąd. Gdy trafień jest kilka (do 12) – menu pokazuje listę adresów z przesunięciem, a najbliższe adresowi zaznaczenia jest oznaczone; klikasz właściwe. Gdy jest ich dużo – okna ustawiają się od razu na najbliższym, a u góry pojawia się pasek „Trafienie k z N” z przyciskami ◂ ▸ do przeskakiwania między trafieniami (każde na nowo wyrównuje i blokuje okna). Przy ciągu mało charakterystycznym (np. same zera) program prosi o dłuższy, bardziej unikalny fragment.":"The right-click search for a selected sequence (from 2.70) now handles multiple matches. When the sequence occurs only once in the other window – as before. When there are a few matches (up to 12), the menu shows a list of addresses with their offset, with the one nearest to the selection's address marked; you click the right one. When there are many, the windows align on the nearest one at once and a bar “Match k of N” with ◂ ▸ buttons appears at the top to step between matches (each one re-aligns and locks the windows). For a non-distinctive sequence (e.g. all zeros) the program asks for a longer, more unique fragment.","⟦0⟧ trafień w oknie ⟦1⟧ – wybierz":"⟦0⟧ matches in window ⟦1⟧ – choose"," · najbliższe":" · nearest","Trafienie ⟦0⟧ z ⟦1⟧: 0x⟦2⟧ (⟦3⟧). Okna zablokowane z przesunięciem.":"Match ⟦0⟧ of ⟦1⟧: 0x⟦2⟧ (⟦3⟧). Windows locked with offset.","Znaleziono w oknie ⟦0⟧ pod 0x⟦1⟧ (⟦2⟧). Okna zablokowane z przesunięciem.":"Found in window ⟦0⟧ at 0x⟦1⟧ (⟦2⟧). Windows locked with offset.","Ciąg mało charakterystyczny – ⟦0⟧+ trafień. Zaznacz dłuższy, bardziej unikalny fragment albo przeskakuj ◂ ▸.":"The sequence is not distinctive – ⟦0⟧+ matches. Select a longer, more unique fragment or step through with ◂ ▸.","Poprzednie trafienie":"Previous match","Następne trafienie":"Next match","Trafienie <b>⟦0⟧</b> z ⟦1⟧ · 0x⟦2⟧ · ⟦3⟧":"Match <b>⟦0⟧</b> of ⟦1⟧ · 0x⟦2⟧ · ⟦3⟧"});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
