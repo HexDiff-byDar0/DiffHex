@@ -19666,7 +19666,8 @@ $("#tgAll").addEventListener("click",()=>{const g=[...document.querySelectorAll(
 tgApply();
 /* przenoszenie pasków narzędzi myszą: zmiana kolejności oraz przeniesienie pod okna */
 (function(){
-  const tools=$("#tools"),bottom=$("#toolsBottom"),tgAllBtn=$("#tgAll");
+  const tools=$("#tools"),bottom=$("#toolsBottom"),tgAllBtn=$("#tgAll"),actrow=document.querySelector(".actrow");
+  const homeOf=new Map();   // pasek → jego „dom” na górze (tools albo actrow „Przenieś do C”)
   let dragBar=null;
   const barsIn=c=>[...c.querySelectorAll(":scope > .tg[data-grp]")];
   function moveBar(bar,container,beforeEl){let ref=beforeEl;if(!ref&&container===tools&&tgAllBtn.parentNode===tools)ref=tgAllBtn;container.insertBefore(bar,ref||null)}
@@ -19681,24 +19682,25 @@ tgApply();
   function saveBarLayout(){savePref("barLayout",{top:barsIn(tools).map(t=>t.dataset.grp),bottom:barsIn(bottom).map(t=>t.dataset.grp)})}
   function applyBarLayout(){const lay=prefs.barLayout;if(!lay||!Array.isArray(lay.bottom))return;
     (lay.bottom||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,bottom,null)});
-    (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,tools,null)});}
-  document.querySelectorAll("#tools .tg-grip,.toolsbottom .tg-grip").forEach(h=>{
+    (lay.top||[]).forEach(g=>{const t=document.querySelector('.tg[data-grp="'+g+'"]');if(t)moveBar(t,homeOf.get(t)||tools,null)});}
+  document.querySelectorAll("#tools .tg-grip,.actrow .tg-grip,.toolsbottom .tg-grip").forEach(h=>{
     h.addEventListener("dragstart",e=>{dragBar=h.closest(".tg[data-grp]");if(dragBar){dragBar.classList.add("tgdragsrc");document.body.classList.add("bardrag")}e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain","bar")}catch(_){}});
     h.addEventListener("dragend",()=>{if(dragBar)dragBar.classList.remove("tgdragsrc");document.body.classList.remove("bardrag");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));dragBar=null});
   });
   /* przycisk w każdym pasku: przenieś ten pasek pod okna / z powrotem na górę (jednym kliknięciem) */
   function updateMoveBtns(){document.querySelectorAll(".tg[data-grp] .tg-move").forEach(b=>{const bar=b.closest(".tg[data-grp]"),atBottom=bar.parentNode===bottom;b.textContent=atBottom?"⬆ na górę":"⬇ pod okna";b.title=atBottom?_L("Przenieś ten pasek z powrotem na górę"):_L("Przenieś ten pasek pod okna")})}
-  [...tools.querySelectorAll(":scope > .tg[data-grp]"),...bottom.querySelectorAll(":scope > .tg[data-grp]")].forEach(bar=>{
-    const grip=bar.querySelector(".tg-grip"),b=document.createElement("button");b.type="button";b.className="tg-move";
-    grip?grip.after(b):bar.prepend(b);
-    b.addEventListener("click",()=>{const atBottom=bar.parentNode===bottom;moveBar(bar,atBottom?tools:bottom,null);afterChange();saveBarLayout()});
+  [...tools.querySelectorAll(":scope > .tg[data-grp]"),...(actrow?[...actrow.querySelectorAll(":scope > .tg[data-grp]")]:[]),...bottom.querySelectorAll(":scope > .tg[data-grp]")].forEach(bar=>{
+    homeOf.set(bar,bar.parentNode);   // dom = kontener startowy (tools albo actrow); na starcie paski są w domu
+    const grip=bar.querySelector(".tg-grip"),h2=bar.querySelector(":scope > h2"),b=document.createElement("button");b.type="button";b.className="tg-move";
+    if(grip)grip.after(b);else if(h2)h2.after(b);else bar.prepend(b);
+    b.addEventListener("click",()=>{const atBottom=bar.parentNode===bottom;moveBar(bar,atBottom?(homeOf.get(bar)||tools):bottom,null);afterChange();saveBarLayout()});
   });
   function onOver(e){if(!dragBar)return;e.preventDefault();e.dataTransfer.dropEffect="move";const bar=e.target.closest(".tg[data-grp]");document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));if(bar&&bar!==dragBar)bar.classList.add("tgover")}
   function onDrop(e){if(!dragBar)return;e.preventDefault();const bar=e.target.closest(".tg[data-grp]");
     if(bar&&bar!==dragBar){const r=bar.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;moveBar(dragBar,bar.parentNode,after?bar.nextElementSibling:bar)}
-    else{moveBar(dragBar,e.currentTarget===bottom?bottom:tools,null)}
+    else{moveBar(dragBar,e.currentTarget,null)}
     document.querySelectorAll(".tg.tgover").forEach(t=>t.classList.remove("tgover"));afterChange();saveBarLayout()}
-  [tools,bottom].forEach(c=>{c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
+  [tools,bottom,actrow].forEach(c=>{if(!c)return;c.addEventListener("dragover",onOver);c.addEventListener("drop",onDrop)});
   applyBarLayout();afterChange();
 })();
 $("#xfer").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)transfer(+b.dataset.x,b.dataset.all==="1",null,b.dataset.par==="1")});
@@ -23489,6 +23491,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.76",_L("Pasek „Przenieś do C” można teraz przenieść pod okna – tak jak paski Szukaj czy Przewijanie. Użyj przycisku „⬇ pod okna” na pasku (albo przeciągnij), a „⬆ na górę” wraca go na miejsce. Ustawienie jest zapamiętywane.")],
   ["2.75",_L("Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.")],
   ["2.74",_L("Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).")],
   ["2.73",_L("Dobór ustawień „Automatyczne” dla dużych plików dobiera teraz także łączenie zmian (pole „Łącz zmiany oddalone o mniej niż”), a nie tylko kontekst. Program sprawdza kilka wartości łączenia i wybiera tę, przy której rozstrzyga się najwięcej bajtów zmian; wynik i porównanie sprawdzonych wartości pokazuje pod przełącznikiem. Wcześniej na dużych plikach łączenie trzeba było ustawiać ręcznie – automat tylko pilnował, żeby bloków nie było za dużo.")],
@@ -23686,6 +23689,7 @@ const CHANGELOG=[
 "Ciąg bajtów w hex do wyszukania, np. DE AD BE EF (spacje dowolne). Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt – np. 3A ?? 02 ?? znajdzie wzorzec niezależnie od zmiennych bajtów.":"Hex byte string to search for, e.g. DE AD BE EF (spaces optional). Masks: ?? = any byte, 3? or ?A = any nibble – e.g. 3A ?? 02 ?? finds the pattern regardless of the variable bytes.",
 "Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).":"Hex search with masks (wildcards). In the “Search hex” field you can type ?? instead of a whole byte, or 3? / ?A instead of a single nibble – e.g. “3A ?? 02 ??” finds that pattern regardless of the variable bytes. Handy for finding the same table/record in another software version where some values differ. Without any ? it works as before (full bytes)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{
+"Pasek „Przenieś do C” można teraz przenieść pod okna – tak jak paski Szukaj czy Przewijanie. Użyj przycisku „⬇ pod okna” na pasku (albo przeciągnij), a „⬆ na górę” wraca go na miejsce. Ustawienie jest zapamiętywane.":"The “Transfer to C” bar can now be moved under the windows – like the Search or Scroll bars. Use the “⬇ under the windows” button on the bar (or drag it), and “⬆ to the top” brings it back. The setting is remembered.",
 "model przesunięcia ⟦0⟧ – C ma już w tym miejscu wartości z B":"offset model ⟦0⟧ – C already has B's values here",
 "model przesunięcia między pewnymi zmianami o zgodnym przesunięciu ⟦0⟧ – niezmienione otoczenie zgadza się w 100%, naniesione":"offset model between certain changes with a consistent offset ⟦0⟧ – the unchanged surroundings match 100%, applied",
 "zakotwiczono na unikalnym punkcie 0x⟦0⟧ (⟦1⟧ B od zmiany, przesunięcie ⟦2⟧) – C ma już tu wartości z B":"anchored on a unique point 0x⟦0⟧ (⟦1⟧ B from the change, offset ⟦2⟧) – C already has B's values here",
