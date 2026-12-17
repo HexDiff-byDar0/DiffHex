@@ -215,6 +215,8 @@ label.btn.tgtopen{border-color:color-mix(in srgb,var(--tgt) 55%,var(--line));col
 .view:not(:focus) .c{box-shadow:inset 0 0 0 1px var(--muted)}
 .pfoot{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 12px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--muted)}
 .pfoot b{color:var(--fg);font-weight:500}
+.mmapwrap{padding:3px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.mmap{display:block;width:100%;height:22px;cursor:crosshair;border-radius:3px;background:#2a2d31}
 .cpy{display:inline-flex;align-items:center;gap:5px;font-family:var(--ui);font-size:12.5px;color:var(--muted)}
 .cpy button{padding:1px 8px;font-size:12.5px;font-weight:600;color:var(--tgt);border-color:color-mix(in srgb,var(--tgt) 55%,var(--line))}
 .cpy button:hover{border-color:var(--tgt);background:color-mix(in srgb,var(--tgt) 12%,var(--panel))}
@@ -19148,6 +19150,51 @@ const shown=p=>p.i===0||(p.i===1&&compare)||(p.i===2&&cOpen);
 const others=p=>panes.filter(q=>q!==p&&shown(q)&&q.data.length);
 const haveAB=()=>compare&&panes[0].data.length>0&&panes[1].data.length>0;
 
+/* ===== minimapa entropii / struktury pliku: pasek pokazujący cały plik na raz ===== */
+function mmapEnt(p){
+  const d=p.data,n=d.length;
+  if(p._mm&&p._mm.n===n&&!p._mmDirty)return p._mm;
+  p._mmDirty=false;
+  const BANDS=Math.min(1024,Math.max(1,n)),ent=new Float32Array(BANDS),pad=new Uint8Array(BANDS);
+  if(n){const hist=new Uint32Array(256);
+    for(let bi=0;bi<BANDS;bi++){const a=Math.floor(bi*n/BANDS),b=Math.floor((bi+1)*n/BANDS),len=Math.max(1,b-a);
+      hist.fill(0);let z=0,f=0;
+      for(let i=a;i<b;i++){const v=d[i];hist[v]++;if(v===0)z++;else if(v===0xFF)f++}
+      let H=0;for(let v=0;v<256;v++){const c=hist[v];if(c){const q=c/len;H-=q*Math.log2(q)}}
+      ent[bi]=H;pad[bi]=((z+f)/len>=0.85)?1:0}}
+  p._mm={n,BANDS,ent,pad};return p._mm;
+}
+function mmapColor(H,pad){
+  if(pad)return "#3a3f46";                                   // padding 00/FF – stonowany szary
+  const t=Math.max(0,Math.min(1,H/8));let r,g,b;
+  if(t<0.5){const u=t/0.5;r=40+u*30|0;g=70+u*120|0;b=130-u*60|0}          // granat → zieleń
+  else{const u=(t-0.5)/0.5;r=70+u*180|0;g=190-u*70|0;b=70-u*40|0}         // zieleń → żółto-czerwień
+  return `rgb(${r},${g},${b})`;
+}
+function mmapDraw(p){
+  const cv=p.mmap;if(!cv||!p.el||!shown(p))return;
+  const d=p.data,n=d.length,dpr=Math.min(2,window.devicePixelRatio||1),cw=cv.clientWidth,chh=22;
+  if(!cw)return;
+  cv.width=Math.round(cw*dpr);cv.height=Math.round(chh*dpr);
+  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,chh);
+  if(!n){g.fillStyle="#2a2d31";g.fillRect(0,0,cw,chh);return}
+  const E=mmapEnt(p),B=E.BANDS,ax=a=>Math.floor(a/n*cw);
+  for(let x=0;x<cw;x++){const bi=Math.min(B-1,Math.floor(x*B/cw));g.fillStyle=mmapColor(E.ent[bi],E.pad[bi]);g.fillRect(x,0,1,chh)}
+  if(typeof regions!=="undefined"&&regions&&regions.length){g.fillStyle="rgba(255,90,90,.95)";for(const rg of regions){const x=ax(rg[0]);g.fillRect(x,0,Math.max(1,ax(rg[1])-x),3)}}
+  const vh=p.view.clientHeight,top=p.view.scrollTop,aTop=Math.floor(top/RH)*ROWB,aBot=Math.min(n,aTop+Math.ceil(vh/RH)*ROWB);
+  const vx=ax(aTop),vw=Math.max(2,ax(aBot)-vx);
+  g.fillStyle="rgba(255,255,255,.14)";g.fillRect(vx,0,vw,chh);
+  g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=1;g.strokeRect(vx+.5,.5,vw,chh-1);
+  const cx=ax(p.cur);g.fillStyle="#ffd34d";g.fillRect(cx,0,1,chh);
+}
+function mmapAddr(p,e){const r=p.mmap.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));return Math.min(p.data.length-1,Math.floor(x*p.data.length))}
+function mmapClick(p,e){if(!p.data.length)return;const a=mmapAddr(p,e);setActive(p.i);p.cur=p.anchor=a;p.sel=null;p.nib=0;
+  const row=Math.max(0,Math.floor(a/ROWB)-Math.floor(p.view.clientHeight/RH/2));p.view.scrollTop=row*RH;
+  if(scrollLock)others(p).forEach(o=>o.view.scrollTop=peerTop(p,o));mirror(p);updateAll()}
+function mmapHover(p,e){if(!p.data.length){p.mmap.title="";return}const a=mmapAddr(p,e),E=mmapEnt(p),bi=Math.min(E.BANDS-1,Math.floor(a/p.data.length*E.BANDS)),H=E.ent[bi];
+  const kind=E.pad[bi]?_L("padding 00/FF"):H<2.5?_L("dane/tabela (niska entropia)"):H>7?_L("wysoka entropia – kod/kompresja/suma"):_L("dane strukturalne");
+  p.mmap.title=_L`0x${hx(a,6)} · entropia ${H.toFixed(1)}/8 · ${kind}`}
+addEventListener("resize",()=>{if(window._mmRz)cancelAnimationFrame(window._mmRz);window._mmRz=requestAnimationFrame(()=>{try{panes.forEach(mmapDraw)}catch(_){}})});
 function buildPane(p){
   const el=document.createElement("div");el.className="pane";el.dataset.p=p.i;
   el.innerHTML=_L`<div class="phead"><span class="tag">${p.tag}</span>${p.i===2?_L('<span class="role">docelowy</span>'):""}<span class="fname"></span><span class="fsize"></span><span class="dirty"></span>
@@ -19158,6 +19205,13 @@ function buildPane(p){
     <div class="view" tabindex="0" aria-label="Widok hex pliku ${p.tag}"><div class="spacer"></div><div class="rows"></div></div></div>
     <div class="pfoot"></div>`;
   p.el=el;p.view=el.querySelector(".view");p.rows=el.querySelector(".rows");p.spacer=el.querySelector(".spacer");p.foot=el.querySelector(".pfoot");
+  /* minimapa entropii/struktury – pasek między widokiem a stopką */
+  {const mw=document.createElement("div");mw.className="mmapwrap";const mc=document.createElement("canvas");mc.className="mmap";
+    mc.title=_L("Minimapa pliku: kolor = entropia (ciemne/szare = padding i dane o niskiej entropii, jasne = kod/kompresja). Czerwone kreski = różnice. Klik = skok pod adres.");
+    mw.appendChild(mc);p.foot.before(mw);p.mmap=mc;
+    mc.addEventListener("click",e=>mmapClick(p,e));
+    mc.addEventListener("mousemove",e=>mmapHover(p,e));
+    p.view.addEventListener("scroll",()=>{if(!p._mmRaf)p._mmRaf=requestAnimationFrame(()=>{p._mmRaf=0;try{mmapDraw(p)}catch(_){}})});}
   $("#panes").appendChild(el);
   el.querySelector("input[type=file]").addEventListener("change",e=>{const f=e.target.files[0];if(f)loadFile(p,f);e.target.value=""});
   /* „Otwórz” przy wczytanym pliku – najpierw pytanie o zapis */
@@ -19379,7 +19433,7 @@ function renderHead(p){
     (p.i===2&&diffHL&&haveAB()?_L`<span class="lg"><i style="background:var(--pend-bg);outline:1px solid var(--pend)"></i>jak A</span><span class="lg"><i style="background:var(--ok-bg);outline:1px solid var(--ok)"></i>jak B</span><span class="lg"><i style="background:var(--diff-bg);outline:1px solid var(--diff)"></i>inne (konflikt)</span>`
       :p.i<2?_L`<span>Tryb <b>${p.mode==="hex"?"HEX":"ASCII"}</b></span>`:"");
 }
-function updateAll(){panes.forEach(p=>{render(p);renderHead(p)});sizeCheck();parUi();alignHeads();diffPos();scheduleAnalysis();chgView()}
+function updateAll(){panes.forEach(p=>{render(p);renderHead(p);try{mmapDraw(p)}catch(_){}});sizeCheck();parUi();alignHeads();diffPos();scheduleAnalysis();chgView()}
 /* ostrzeżenie, gdy wczytane pliki w widocznych oknach mają różne rozmiary */
 let sizeSig="";
 function sizeCheck(){
@@ -19657,6 +19711,7 @@ function parUi(){const C=panes[2];document.querySelectorAll("#xfer [data-par]").
 let diffT=0;
 function recalcDiffSoon(){clearTimeout(diffT);diffT=setTimeout(()=>{recalcDiff();panes.forEach(renderHead)},250)}
 function recalcDiff(){
+  panes.forEach(q=>q._mmDirty=true);   // zmiana danych/różnic – przelicz minimapę
   regions=[];const a=panes[0].data,b=panes[1].data;
   if(compare&&a.length&&b.length){const n=Math.min(a.length,b.length);let s=-1;
     let last=-1;/* różnice przedzielone co najwyżej mergeGap niezmienionymi bajtami tworzą jeden obszar */
@@ -21405,6 +21460,39 @@ function ctxLocalAlign(res,chs,W){
    Dla zmian bez żadnego miejsca (none/ovl – t<0) bierze przesunięcie z najbliższej pewnej zmiany
    przed i za nią (bez limitu odległości). Nic nie zaznacza automatycznie – daje tylko propozycję
    do „Sprawdź ręcznie”, żeby izolowane zmiany nie zostawały zupełnie bez wskazówki. */
+/* #1: daleka kotwica. Gdy lokalny kontekst zmiany jest nijaki, sięgamy POZA zapisany kontekst (CTX_MAXCTX=64 B):
+   skanujemy plik A na zewnątrz od zmiany po najbliższe unikalne, charakterystyczne okno (MAPK B), znajdujemy je
+   jednoznacznie w C (mapFind) i kładziemy zmianę o zmierzony dystans – o ile niezmienione bajty między kotwicą
+   a zmianą zgadzają się A↔C przy tym offsecie. Tylko promuje; wymaga pełnego pliku A (tryb A/B). */
+function ctxFarAnchor(res,chs,W){
+  if(ctxMode!=="ab")return;
+  const A=panes[0].data;if(!A.length)return;
+  const M=mapIndex(W),REACH=0x2000;let budget=600000;
+  const used=()=>res.filter(q=>q.t>=0&&(q.on||q.st==="done")).map(q=>[q.t,q.t+q.L-1,q]);
+  for(const r of res){
+    if(r.t>=0||r.lock||!["none","ovl","multi","fz"].includes(r.st))continue;
+    const s=r.s,L=r.L,ch=chs[r.i];let picked=null;
+    for(const dir of [-1,1]){
+      const lim=dir<0?Math.max(0,s-REACH):Math.min(A.length-MAPK,s+L+REACH);let land=null;
+      for(let a=dir<0?s-MAPK:s+L; dir<0?a>=lim:a<=lim; a+=dir){
+        if(a<0||a+MAPK>A.length)break;if(--budget<0)break;
+        if(mapBland(A,a))continue;const c=mapFind(M,A,a);if(c<0)continue;land={a,c};break}
+      if(!land)continue;
+      const off=land.c-land.a,t=s+off;if(t<0||t+L>W.length)continue;
+      const lo=dir<0?land.a:s+L,hi=dir<0?s:land.a+MAPK;let ok=true;
+      for(let i=lo;i<hi;i++){const ci=i+off;if(ci<0||ci>=W.length||A[i]!==W[ci]){ok=false;break}}
+      if(!ok)continue;
+      if(ctxSim(W,ch,r,t)<0.9)continue;
+      if(used().some(([a,b,q])=>q!==r&&t<=b&&t+L-1>=a))continue;
+      const clean=r.pos.every(p=>W[t+p]===ch.a[p]),already=r.pos.every(p=>W[t+p]===ch.b[p]);
+      if(!clean&&!already)continue;
+      picked={t,c:land.c,off,already,dist:Math.abs(s-land.a)};break}
+    if(picked){r.t=picked.t;r.cx=false;
+      const fo=picked.off===0?"0":(picked.off>0?"+0x":"−0x")+hx(Math.abs(picked.off),1);
+      if(picked.already){r.on=false;r.st="done";r.why=_L`zakotwiczono na unikalnym punkcie 0x${hx(picked.c,6)} (${picked.dist} B od zmiany, przesunięcie ${fo}) – C ma już tu wartości z B`}
+      else{r.on=true;r.st="nb";r.why=_L`zakotwiczono na unikalnym punkcie 0x${hx(picked.c,6)} oddalonym o ${picked.dist} B – przesunięcie ${fo}, niezmienione bajty po drodze się zgadzają`}}
+  }
+}
 function ctxSegProp(res,chs,W){
   const OKS=new Set(["ok","nb","done"]),anc=[];
   for(const q of res)if(q.t>=0&&OKS.has(q.st))anc.push({s:q.s,d:q.t-q.s});
@@ -21422,9 +21510,14 @@ function ctxSegProp(res,chs,W){
     const L=r.L,t=r.s+d;if(t<0||t+L>W.length)continue;
     if(used.some(([a,b,q])=>q!==r&&t<=b&&t+L-1>=a))continue;
     const ch=chs[r.i],sim=ctxSim(W,ch,r,t);if(sim<0.5)continue;
-    r.t=t;r.on=false;r.st="fz";r.cx=r.pos.some(x=>W[t+x]!==ch.a[x]&&W[t+x]!==ch.b[x]);
-    const how=strong?_L("między pewnymi zmianami o zgodnym przesunięciu"):_L("wg najbliższej pewnej zmiany");
-    r.why=_L`model przesunięcia (${how}): proponowane ${fmtO(d)}, otoczenie zgodne w ${Math.round(sim*100)}% – sprawdź ręcznie`;
+    const clean=r.pos.every(x=>W[t+x]===ch.a[x]),already=r.pos.every(x=>W[t+x]===ch.b[x]);
+    r.t=t;r.cx=r.pos.some(x=>W[t+x]!==ch.a[x]&&W[t+x]!==ch.b[x]);
+    /* mocny konsensus (kotwice z obu stron zgodne co do przesunięcia) + 100% otoczenia + czysto do naniesienia → nanosimy, nie tylko flagujemy */
+    const exact=strong&&P&&N&&P.d===N.d&&sim>=0.999;
+    if(already){r.on=false;r.st="done";r.why=_L`model przesunięcia ${fmtO(d)} – C ma już w tym miejscu wartości z B`}
+    else if(exact&&clean){r.on=true;r.st="nb";r.why=_L`model przesunięcia między pewnymi zmianami o zgodnym przesunięciu ${fmtO(d)} – niezmienione otoczenie zgadza się w 100%, naniesione`}
+    else{r.on=false;r.st="fz";const how=strong?_L("między pewnymi zmianami o zgodnym przesunięciu"):_L("wg najbliższej pewnej zmiany");
+      r.why=_L`model przesunięcia (${how}): proponowane ${fmtO(d)}, otoczenie zgodne w ${Math.round(sim*100)}% – sprawdź ręcznie`}
   }
 }
 /* ostatnia deska ratunku: dopasowanie po OFFSECIE / MASCE, gdy kontekst zupełnie nie pasuje
@@ -21657,6 +21750,7 @@ function ctxAnalyze(keepHide){
   ctxNeighbors(ctxRes,chs,W);
   if(!ctxProbe)ctxAlignPass(ctxRes,chs,W);   // ciężki przebieg: pomijany w próbnych przebiegach auto-doboru na dużych plikach
   ctxLocalAlign(ctxRes,chs,W);
+  if(!ctxProbe)ctxFarAnchor(ctxRes,chs,W);   // daleka kotwica (pomijana w próbnych przebiegach auto-doboru)
   ctxSegProp(ctxRes,chs,W);
   if(o.off)ctxOffPass(ctxRes,chs,W);
   /* sugestie AI zostają przy zmianach także po ponownej analizie (np. po naniesieniu części zmian) */
@@ -23395,6 +23489,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.75",_L("Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.")],
   ["2.74",_L("Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).")],
   ["2.73",_L("Dobór ustawień „Automatyczne” dla dużych plików dobiera teraz także łączenie zmian (pole „Łącz zmiany oddalone o mniej niż”), a nie tylko kontekst. Program sprawdza kilka wartości łączenia i wybiera tę, przy której rozstrzyga się najwięcej bajtów zmian; wynik i porównanie sprawdzonych wartości pokazuje pod przełącznikiem. Wcześniej na dużych plikach łączenie trzeba było ustawiać ręcznie – automat tylko pilnował, żeby bloków nie było za dużo.")],
   ["2.72",_L("Przenoszenie wg kontekstu – lepsze wskazówki w trudnych miejscach. 1) Gdy niezmienione fragmenty przed zmianą i za nią wskazują w pliku docelowym dwa różne przesunięcia (czyli między nimi coś wstawiono lub usunięto), program mówi to wprost: „region przebudowany” i podaje oba przesunięcia, zamiast ogólnego „sprawdź ręcznie”. 2) W oknie „Sprawdź ręcznie” jest nowy, rozwijany podgląd „🧭 Dopasowanie” – bajtowe zestawienie oryginału z plikiem docelowym w tym miejscu (zgodne / inne / wstawione / usunięte, z adresami), żeby od razu było widać, jak dane się odwzorowują. Dla regionów przebudowanych podgląd rozwija się sam.")],
@@ -23590,6 +23685,16 @@ const CHANGELOG=[
 "wzorzec":"pattern",
 "Ciąg bajtów w hex do wyszukania, np. DE AD BE EF (spacje dowolne). Maski: ?? = dowolny bajt, 3? lub ?A = dowolny półbajt – np. 3A ?? 02 ?? znajdzie wzorzec niezależnie od zmiennych bajtów.":"Hex byte string to search for, e.g. DE AD BE EF (spaces optional). Masks: ?? = any byte, 3? or ?A = any nibble – e.g. 3A ?? 02 ?? finds the pattern regardless of the variable bytes.",
 "Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).":"Hex search with masks (wildcards). In the “Search hex” field you can type ?? instead of a whole byte, or 3? / ?A instead of a single nibble – e.g. “3A ?? 02 ??” finds that pattern regardless of the variable bytes. Handy for finding the same table/record in another software version where some values differ. Without any ? it works as before (full bytes)."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{
+"model przesunięcia ⟦0⟧ – C ma już w tym miejscu wartości z B":"offset model ⟦0⟧ – C already has B's values here",
+"model przesunięcia między pewnymi zmianami o zgodnym przesunięciu ⟦0⟧ – niezmienione otoczenie zgadza się w 100%, naniesione":"offset model between certain changes with a consistent offset ⟦0⟧ – the unchanged surroundings match 100%, applied",
+"zakotwiczono na unikalnym punkcie 0x⟦0⟧ (⟦1⟧ B od zmiany, przesunięcie ⟦2⟧) – C ma już tu wartości z B":"anchored on a unique point 0x⟦0⟧ (⟦1⟧ B from the change, offset ⟦2⟧) – C already has B's values here",
+"zakotwiczono na unikalnym punkcie 0x⟦0⟧ oddalonym o ⟦1⟧ B – przesunięcie ⟦2⟧, niezmienione bajty po drodze się zgadzają":"anchored on a unique point 0x⟦0⟧ ⟦1⟧ B away – offset ⟦2⟧, the unchanged bytes in between match",
+"Minimapa pliku: kolor = entropia (ciemne/szare = padding i dane o niskiej entropii, jasne = kod/kompresja). Czerwone kreski = różnice. Klik = skok pod adres.":"File minimap: colour = entropy (dark/grey = padding and low-entropy data, bright = code/compression). Red ticks = differences. Click = jump to that address.",
+"padding 00/FF":"padding 00/FF","dane/tabela (niska entropia)":"data/table (low entropy)","wysoka entropia – kod/kompresja/suma":"high entropy – code/compression/checksum","dane strukturalne":"structured data",
+"0x⟦0⟧ · entropia ⟦1⟧/8 · ⟦2⟧":"0x⟦0⟧ · entropy ⟦1⟧/8 · ⟦2⟧",
+"Minimapa pliku: kolor = entropia (ciemne/szare = padding i dane o niskiej entropii, jasne = kod/kompresja). Czerwone kreski = różnice. Klik = skok pod adres.":"File minimap: colour = entropy (dark/grey = padding and low-entropy data, bright = code/compression). Red ticks = differences. Click = jump to that address.",
+"Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.":"Three improvements for hard, weak-context spots. 1) A minimap under each window: a strip showing the whole file at once, coloured by entropy (grey = padding/low-entropy data, bright = code/compression/checksums), with differences and the visible range marked; clicking jumps to that address. You see at once where the context is strong and where it's a “sea of zeros”. 2) “Far anchor”: when there's nothing distinctive right next to a change, the program reaches further out for the nearest unique point, finds it in the target file and places the change at the measured distance (if the unchanged bytes in between match). 3) The offset model between certain changes now applies the change, instead of only proposing it, when both sides agree and the surroundings match 100%."});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
