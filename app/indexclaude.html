@@ -19368,7 +19368,7 @@ function loadFile(p,f){
     const sfSel=p.el&&p.el.querySelector('[data-savefmt]');if(sfSel&&dec.fmt!=="bin")sfSel.value=dec.fmt;
     if(p.i===2)cOpen=true;layout();
     const o=others(p)[0];if(scrollLock&&o)p.view.scrollTop=peerTop(o,p);
-    recalcDiff();setActive(p.i);ctxProjReload();
+    recalcDiff();setActive(p.i);ctxProjReload();try{window.__e78&&window.__e78.onLoad(p)}catch(_){}
     const ot=panes.filter(q=>q!==p&&shown(q)&&q.data.length&&q.data.length!==dec.data.length);let w=ot.length?_L` – uwaga: inny rozmiar niż ${ot.map(q=>q.tag).join(" i ")}`:"";
     const fx=dec.fmt!=="bin"?_L` (wykryto ${fmtLabel(dec.fmt)}, zdekodowano do ${dec.data.length.toLocaleString(LOC)} B)`:"";
     toast(_L`Wczytano ${f.name} (${f.size.toLocaleString(LOC)} B) do panelu ${p.tag}${fx}${w}`)};
@@ -19434,6 +19434,7 @@ function renderHead(p){
       :p.i<2?_L`<span>Tryb <b>${p.mode==="hex"?"HEX":"ASCII"}</b></span>`:"");
 }
 function updateAll(){panes.forEach(p=>{render(p);renderHead(p);try{mmapDraw(p)}catch(_){}});sizeCheck();parUi();alignHeads();diffPos();scheduleAnalysis();chgView()}
+window.__e78repaint=function(p){render(p);renderHead(p);try{mmapDraw(p)}catch(_){}};
 /* ostrzeżenie, gdy wczytane pliki w widocznych oknach mają różne rozmiary */
 let sizeSig="";
 function sizeCheck(){
@@ -23491,6 +23492,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.77",_L("Panel dla sterowników Delco E78. Gdy wczytasz do okna odczyt E78 (3 MB), DiffHex sam go rozpoznaje i otwiera panel „E78 · termostat i wentylator”: suwaki map zadanej temperatury płynu i temperatur wentylatora, wykresy „tak jak w pliku” i „po zmianie” w dwóch kolorach, kreator „Szybka zmiana” (sufit termostatu, siła wentylatora) oraz własne mapy. Zmiany nanoszone są wprost na plik w oknie (sumy kontrolne poprawiasz osobno). Panel otwierasz i zamykasz przyciskiem 🌡 E78.")],
   ["2.76",_L("Pasek „Przenieś do C” można teraz przenieść pod okna – tak jak paski Szukaj czy Przewijanie. Użyj przycisku „⬇ pod okna” na pasku (albo przeciągnij), a „⬆ na górę” wraca go na miejsce. Ustawienie jest zapamiętywane.")],
   ["2.75",_L("Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.")],
   ["2.74",_L("Wyszukiwanie hex z maskami (wildcardami). W polu „Szukaj hex” możesz wpisać ?? zamiast całego bajtu albo 3? / ?A zamiast jednego półbajtu – np. „3A ?? 02 ??” znajdzie ten wzorzec niezależnie od zmiennych bajtów. Przydatne do szukania tej samej tabeli/rekordu w innej wersji softu, gdzie część wartości się różni. Bez znaku ? działa jak dotychczas (pełne bajty).")],
@@ -23699,6 +23701,7 @@ const CHANGELOG=[
 "0x⟦0⟧ · entropia ⟦1⟧/8 · ⟦2⟧":"0x⟦0⟧ · entropy ⟦1⟧/8 · ⟦2⟧",
 "Minimapa pliku: kolor = entropia (ciemne/szare = padding i dane o niskiej entropii, jasne = kod/kompresja). Czerwone kreski = różnice. Klik = skok pod adres.":"File minimap: colour = entropy (dark/grey = padding and low-entropy data, bright = code/compression). Red ticks = differences. Click = jump to that address.",
 "Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.":"Three improvements for hard, weak-context spots. 1) A minimap under each window: a strip showing the whole file at once, coloured by entropy (grey = padding/low-entropy data, bright = code/compression/checksums), with differences and the visible range marked; clicking jumps to that address. You see at once where the context is strong and where it's a “sea of zeros”. 2) “Far anchor”: when there's nothing distinctive right next to a change, the program reaches further out for the nearest unique point, finds it in the target file and places the change at the measured distance (if the unchanged bytes in between match). 3) The offset model between certain changes now applies the change, instead of only proposing it, when both sides agree and the surroundings match 100%."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Panel dla sterowników Delco E78. Gdy wczytasz do okna odczyt E78 (3 MB), DiffHex sam go rozpoznaje i otwiera panel „E78 · termostat i wentylator”: suwaki map zadanej temperatury płynu i temperatur wentylatora, wykresy „tak jak w pliku” i „po zmianie” w dwóch kolorach, kreator „Szybka zmiana” (sufit termostatu, siła wentylatora) oraz własne mapy. Zmiany nanoszone są wprost na plik w oknie (sumy kontrolne poprawiasz osobno). Panel otwierasz i zamykasz przyciskiem 🌡 E78.":"Panel for Delco E78 ECUs. When you load an E78 read (3 MB) into a window, DiffHex recognises it and opens the „E78 · thermostat and fan” panel: sliders for the coolant target-temperature and fan-temperature maps, „as in the file” vs „after change” charts in two colours, a „Quick change” wizard (thermostat cap, fan strength) and custom maps. Changes are written straight into the file in the window (correct checksums separately). Toggle the panel with the 🌡 E78 button."});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
@@ -24843,6 +24846,530 @@ if(window.hexdiffDesktop&&window.hexdiffDesktop.onOpenFiles)window.hexdiffDeskto
   hdr.addEventListener("focusin",show);
   document.addEventListener("mousemove",e=>{if(cauto&&b.classList.contains("chid")&&e.clientY<=6)show()},{passive:true});
   if(cb)cb.addEventListener("change",()=>setAuto(!cb.checked));
+})();
+</script>
+
+<style id="e78css">
+#e78toggle{position:fixed;right:14px;bottom:14px;z-index:40;background:var(--accent);color:#1a1205;border:1px solid var(--accent);
+  border-radius:9px;padding:9px 13px;font:600 14px/1 inherit;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#e78toggle.on{background:var(--panel);color:var(--fg);border-color:var(--line)}
+#e78wrap{position:fixed;top:0;right:0;height:100%;width:min(760px,96vw);z-index:39;background:var(--bg);color:var(--fg);
+  border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.35);display:flex;flex-direction:column;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;
+  --ref:var(--tgt);--chg:var(--diff);--acc:var(--accent);--okc:var(--ok);--warnc:var(--pend);--mut:var(--muted);--ln:var(--line)}
+#e78wrap[hidden]{display:none}
+.e78head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--panel2);border-bottom:1px solid var(--ln)}
+.e78head h2{margin:0;font-size:18px;font-weight:700;color:var(--fg)}
+.e78legend{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.e78finfo{flex:1 1 100%;font-size:12px;color:var(--mut);order:9}
+.e78btns{display:flex;gap:6px;margin-left:auto}
+#e78wrap .sw{display:inline-block;width:20px;height:4px;border-radius:2px;vertical-align:middle}
+#e78wrap .sw.ref,#e78wrap .lg .sw:first-child{background:var(--ref)}
+#e78wrap .sw.chg{background:var(--chg)}
+#e78wrap button{font:inherit;font-weight:500;padding:6px 12px;border-radius:7px;border:1px solid var(--ln);background:var(--panel);color:var(--fg);cursor:pointer;min-height:34px}
+#e78wrap button:hover{border-color:var(--accent)}
+#e78wrap button:disabled{opacity:.45;cursor:not-allowed}
+#e78wrap .e78x{padding:6px 10px}
+.e78body{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media(max-width:820px){.e78body{grid-template-columns:minmax(0,1fr)}}
+#e78wrap .card{background:var(--panel);border:1px solid var(--ln);border-radius:11px;padding:16px;margin-bottom:14px}
+#e78wrap .card h2{font-size:19px;margin:0 0 4px;font-weight:700}
+#e78wrap .meta{color:var(--mut);font-size:13px;margin:0 0 12px}
+#e78wrap .note{font-size:13px;color:var(--mut);margin:10px 0 0}
+#e78wrap .warnbox{border-left:3px solid var(--warnc);background:color-mix(in srgb,var(--warnc) 14%,transparent);padding:9px 12px;border-radius:6px;font-size:14px;margin:10px 0}
+#e78wrap .refbox{border-left:3px solid var(--ref);background:color-mix(in srgb,var(--ref) 14%,transparent);padding:9px 12px;border-radius:6px;font-size:14px;margin:0 0 12px}
+#e78wrap .lg{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px;color:var(--mut);margin:4px 0 2px}
+#e78wrap .lg .sw{margin-left:8px}#e78wrap .lg .sw:first-child{margin-left:0}
+#e78wrap svg.chart{width:100%;height:220px;display:block;margin-bottom:8px}
+#e78wrap .master{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 12px;padding:9px 12px;background:var(--panel2);border-radius:9px}
+#e78wrap .master input{accent-color:var(--ref);height:38px;width:100%}
+#e78wrap input[type=range].chg{accent-color:var(--chg)}
+#e78wrap .master output{font-weight:700;font-size:18px;min-width:5ch;color:var(--ref)}
+#e78wrap .master output.chg{color:var(--chg)}
+#e78wrap .mtrack{position:relative;flex:1 1 200px;display:flex;align-items:center}
+#e78wrap .mtrack input{flex:1;margin:0}
+#e78wrap .mk{position:absolute;top:50%;width:15px;height:15px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--ref);background:var(--panel);pointer-events:none;z-index:3;box-sizing:border-box}
+#e78wrap .mk.mko{opacity:.55}
+#e78wrap .mval{display:flex;flex-direction:column;align-items:flex-end;min-width:9ch}
+#e78wrap .mf{font-size:12px;font-weight:700;color:var(--ref)}
+#e78wrap .rowlbl{font-size:13px;color:var(--mut);margin:6px 0 2px}
+#e78wrap .eq{display:flex;gap:4px;padding-bottom:6px}
+#e78wrap .eq .c{flex:1 0 40px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:7px}
+#e78wrap .eq .c.ch{background:color-mix(in srgb,var(--chg) 18%,transparent)}
+#e78wrap .eq .c.df{box-shadow:inset 0 0 0 2px var(--ref)}
+#e78wrap .eq .v{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ref)}
+#e78wrap .eq .c.ch .v{color:var(--chg)}
+#e78wrap .eq .c.out .v{color:var(--warnc)}
+#e78wrap .eq .c.out .v::after{content:' !'}
+#e78wrap .vt{position:relative;display:flex;justify-content:center}
+#e78wrap .vk{position:absolute;left:50%;width:15px;height:15px;transform:translate(-50%,50%);border-radius:50%;border:3px solid var(--ref);background:var(--panel);pointer-events:none;z-index:3;box-sizing:border-box}
+#e78wrap .vk.mko{opacity:.55}
+#e78wrap .eq .r{font-size:12px;font-weight:700;color:var(--ref);font-variant-numeric:tabular-nums;min-height:1.2em}
+#e78wrap .eq .x{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#e78wrap .eq input{writing-mode:vertical-lr;direction:rtl;height:140px;width:30px;accent-color:var(--ref);margin:0}
+#e78wrap .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#e78wrap .tabs button[aria-pressed=true]{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+#e78wrap .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#e78wrap table{border-collapse:collapse;width:100%;font-size:13px}
+#e78wrap th,#e78wrap td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
+#e78wrap th{color:var(--mut);font-weight:500}
+#e78wrap .ft tr.sel td{background:var(--panel2)}
+#e78wrap .fo{color:var(--ref);font-weight:700}#e78wrap .fn{color:var(--chg);font-weight:700}
+#e78wrap #chg{max-height:340px;overflow:auto;font-size:13px}
+#e78wrap #chg div{padding:3px 0;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
+#e78wrap .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+#e78wrap .form label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px}
+#e78wrap .form input,#e78wrap .form select{font:inherit;font-size:15px;min-height:38px;padding:6px 10px;border:1px solid var(--ln);border-radius:7px;background:var(--bg);color:var(--fg)}
+#e78wrap details.card summary{cursor:pointer}
+#e78wrap .diag{font-size:13px;margin:10px 0 0;padding-left:20px}
+#e78wrap #wiz{border:2px solid var(--accent)}
+#e78wrap .wh{font:700 17px/1.2 inherit;margin:14px 0 6px}
+#e78wrap .wrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0}
+#e78wrap .wrow label{flex:0 0 170px;font-size:14px}
+#e78wrap .wrow .mtrack{flex:1 1 180px}#e78wrap .wrow input{accent-color:var(--ref);height:38px;width:100%}
+#e78wrap .wrow output{color:var(--ref);font-weight:700;font-size:17px;min-width:6ch}
+#e78wrap .wrow output.chg{color:var(--chg)}
+#e78wrap .opt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0 4px;font-size:14px;color:var(--mut)}
+#e78wrap .opt button{background:var(--accent);border-color:var(--accent);color:#1a1205}
+#e78wrap .wopts{display:flex;flex-wrap:wrap;gap:4px 18px}
+#e78wrap .chk{display:inline-flex;gap:8px;align-items:center;min-height:34px;font-size:14px}
+#e78wrap .chk input{width:18px;height:18px;accent-color:var(--accent)}
+#e78wrap .tag{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--panel2);color:var(--mut)}
+#e78-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);color:var(--fg);
+  border:1px solid var(--ln);padding:11px 16px;border-radius:9px;font-size:14px;display:none;max-width:92vw;z-index:50}
+</style>
+<script>
+(function(){'use strict';
+if(window.__e78)return;
+const root=document.createElement('div');root.id='e78wrap';root.hidden=true;
+root.innerHTML=`<div class="e78head"><h2>E78 \u00b7 termostat i wentylator</h2>
+ <div class="e78legend"><span class="sw ref"></span>tak jak w pliku <span class="sw chg"></span>po zmianie</div>
+ <div class="e78btns"><button id="undo" type="button" disabled>Cofnij</button><button id="reset" type="button" disabled>Przywr\u00f3\u0107 wczytane</button><button id="e78close" class="e78x" type="button" title="Zamknij panel">\u2715</button></div>
+ <span id="finfo" class="e78finfo">\u2014</span></div>
+ <div class="e78body"><div id="maps"></div>
+ <aside id="side"><div class="card"><h2>Zmiany w tej sesji</h2><p class="meta" id="chgsum">Brak zmian wzgl\u0119dem wczytanego pliku</p><div id="chg"></div></div></aside></div>`;
+document.body.appendChild(root);
+const tgl=document.createElement('button');tgl.id='e78toggle';tgl.type='button';tgl.hidden=true;tgl.textContent='\ud83c\udf21 E78';tgl.title='Panel termostatu i wentylatora E78';
+document.body.appendChild(tgl);
+const toastEl=document.createElement('div');toastEl.id='e78-toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl);
+function show(f){root.hidden=!f;tgl.classList.toggle('on',f)}
+function setToggle(f){tgl.hidden=!f}
+tgl.addEventListener('click',()=>show(root.hidden));
+root.querySelector('#e78close').addEventListener('click',()=>show(false));
+const $=id=>id==='toast'?toastEl:root.querySelector('#'+id);
+let curPane=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hx=(n,w=5)=>'0x'+n.toString(16).toUpperCase().padStart(w,'0');
+const h4=n=>n.toString(16).toUpperCase().padStart(4,'0');
+const fmt=v=>isNaN(v)?'NaN':(Math.round(v*100)/100).toString();
+let diag=[],buf=null,dv=null,odv=null,fname='',segs=[],maps=[],known=[],hist=[],last=null,curveSel=0,dl=null,mono=true;
+
+try{const p=window.claude?.use?.('downloads');if(p)p.then(x=>{dl=x}).catch(()=>{})}catch(e){}
+
+const RANGES={temp:[83,95,.5,'°C'],pct:[0,100,.5,'%'],any:[-50,300,.5,'']};
+const calKey=()=>'e78maps:'+(segs.map(g=>g.pn).join('-')||('len'+(buf?buf.byteLength:0)));
+let memDefs={};
+function userDefs(){try{const s=localStorage.getItem(calKey());if(s)return JSON.parse(s)}catch(e){}return memDefs[calKey()]||[]}
+function setDefs(a){memDefs[calKey()]=a;try{localStorage.setItem(calKey(),JSON.stringify(a))}catch(e){}}
+const F=o=>dv.getFloat32(o,false),OF=o=>odv.getFloat32(o,false),W=(o,v)=>dv.setFloat32(o,v,false);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4500)}
+function pat(vals){const d=new DataView(new ArrayBuffer(vals.length*4));vals.forEach((v,i)=>d.setFloat32(i*4,v,false));return new Uint8Array(d.buffer)}
+function find(vals,from=0){const p=pat(vals),u=new Uint8Array(buf),n=u.length-p.length;
+ outer:for(let i=from;i<=n;i++){if(u[i]!==p[0])continue;for(let j=1;j<p.length;j++)if(u[i+j]!==p[j])continue outer;return i}return -1}
+
+function segsOf(d){
+ const u=new Uint8Array(d.buffer),L=u.length;let r=[];
+ for(let o=0x10000;o+0x20<Math.min(L,0x100000);o+=0x100){
+  const id=d.getUint16(o+2,false);if(id<0x8100||id>0x8FFF)continue;
+  let pn='',ok=true;for(let k=0;k<8;k++){const c=u[o+0x10+k];if(c<48||c>57){ok=false;break}pn+=String.fromCharCode(c)}
+  if(ok)r.push({s:o,id,pn})}
+ r.forEach((g,i)=>g.e=i+1<r.length?r[i+1].s:0x80000);
+ return r.filter(g=>g.e>g.s&&g.e<=L);
+}
+
+function findAll(vals){const p=pat(vals),u=new Uint8Array(buf),r=[],n=u.length-p.length;
+ outer:for(let i=0;i<=n;i++){if(u[i]!==p[0])continue;for(let j=1;j<p.length;j++)if(u[i+j]!==p[j])continue outer;r.push(i);if(r.length>=64)break}return r}
+const fl=(a,n)=>[...Array(n)].map((_,k)=>F(a+k*4));
+const inR=(v,lo,hi)=>v.every(x=>x>=lo&&x<=hi);
+const incr=v=>v.every((x,k)=>!k||x>v[k-1]);
+const segOf=o=>segs.find(g=>o>=g.s&&o<g.e);
+function detectMaps(){
+ maps=[];known=[];diag=[];fanAxisG=null;
+ const AX=[80,90,95,100,105,110,120],AMB=[10,5,0,-5,-10,-20,-40];
+ const axC=findAll(AX),ambC=findAll(AMB);
+ diag.push(`Wzorzec osi 80…120: ${axC.length?axC.map(x=>hx(x)).join(', '):'brak'}`);
+ diag.push(`Wzorzec osi 10…−40: ${ambC.length?ambC.map(x=>hx(x)).join(', '):'brak'}`);
+ /* 2x7: z wzorca osi albo jako 14 wartości tuż przed osią 10…−40 (działa też przy innej osi) */
+ const tc=[...axC.map(i=>({ax:i,a:i+28,src:'wzorzec osi'})),...ambC.map(j=>({ax:j-84,a:j-56,src:'przed osią 10…−40'}))];
+ let tgt=null;
+ for(const c of tc){if(c.ax<0||(tgt&&tgt.a===c.a))continue;const ax=fl(c.ax,7),v=fl(c.a,14);
+  if(!incr(ax)||!inR(ax,0,250)){diag.push(`2×7 ${hx(c.a)} (${c.src}): odrzucona, oś nie rośnie`);continue}
+  if(!inR(v,60,130)){diag.push(`2×7 ${hx(c.a)} (${c.src}): odrzucona, wartości poza 60–130`);continue}
+  if(!tgt){tgt={...c,axis:ax};diag.push(`✓ 2×7 pod ${hx(c.a)} (${c.src})`)}else diag.push(`2×7 ${hx(c.a)}: dodatkowy kandydat, pominięty`)}
+ if(tgt){const cells=fl(0,14).map((_,k)=>tgt.a+k*4);known.push({s:tgt.ax,e:tgt.a,l:'oś mapy zadanej temperatury'});
+  maps.push({id:'tgt',title:'Zadana temperatura płynu',sub:`mapa 2×7 · ${hx(tgt.a)} · oś ${hx(tgt.ax)} (${fmt(tgt.axis[0])}…${fmt(tgt.axis[6])}, jednostka niepotwierdzona)`,kind:'rows',rows:2,axis:tgt.axis.map(fmt),cells,min:83,max:95,step:.5,unit:'°C',temp:true})}
+ else diag.push('✗ mapa 2×7 nie znaleziona');
+ /* tabela za osią 10…−40 */
+ let amb=null;
+ for(const j of ambC){const a=j+28;let n=0;while(n<32&&a+n*4+4<=buf.byteLength){const x=F(a+n*4);if(!(x>=60&&x<=130))break;n++}
+  if(n>=7){amb={j,a,n};diag.push(`✓ tabela 10…−40 pod ${hx(a)}, ${n} komórek`);break}
+  diag.push(`oś 10…−40 pod ${hx(j)}: za nią tylko ${n} wartości 60–130 (w tym sofcie może jej nie być)`)}
+ if(amb){const cells=fl(0,amb.n).map((_,k)=>amb.a+k*4);known.push({s:amb.j,e:amb.a,l:'oś tabeli 10…−40'});
+  maps.push({id:'amb',title:'Zadana temperatura (tabela z osią 10…−40)',sub:`${amb.n} komórek · ${hx(amb.a)} · rozmiar wykryty po zakresie wartości, układ wierszy nieznany`,kind:'rows',rows:1,axis:cells.map((_,k)=>'#'+(k+1)),cells,min:83,max:95,step:.5,unit:'°C',temp:true})}
+ /* krzywe 17 pkt: wartości 0–100, ostatnia 100, dopuszczalne małe spadki (błędne mody), łańcuch ≥3 co 68 B */
+ const blk=o=>{const v=fl(o,17);if(!inR(v,0,100)||v[16]!==100||new Set(v).size<3)return 0;let d=0;
+  for(let k=1;k<17;k++)if(v[k]<v[k-1]){if(v[k-1]-v[k]>15)return 0;d++}return d>2?0:d?2:1};
+ let best=null;const lim=Math.min(buf.byteLength,0x80000);
+ for(let o=0x20000;o+68*3<=lim;o+=4){if(!blk(o))continue;let n=0;while(o+68*(n+1)<=lim&&blk(o+68*n))n++;
+  if(n>=3){if(!best||n>best.n)best={o,n};o+=68*n-4}}
+ let fanAxis=null,fanAxisAt=-1,axWarn='';
+ /* blok temperatur wentylatora: 3 progi rosnące, wektor 17 temp., separator 0, wektor 8 pkt, wektor 17 temp. Szukany po kształcie, nie po wartościach */
+ const nd=v=>v.every((x,k)=>!k||x>=v[k-1]);
+ const fb=[];for(let T=0x20000;T+0x74+68<=Math.min(buf.byteLength,0x80000);T+=4){
+  const t=fl(T,3);if(!(t[0]<t[1]&&t[1]<t[2]&&inR(t,60,140)))continue;
+  const A=fl(T+12,17);if(!inR(A,60,140)||!nd(A)||A[16]-A[0]<10)continue;
+  if(F(T+0x50)!==0)continue;
+  const e=fl(T+0x54,8);if(!inR(e,0,250)||!nd(e))continue;
+  const B=fl(T+0x74,17);if(!inR(B,60,140)||!nd(B)||B[16]-B[0]<10)continue;
+  fb.push(T)}
+ if(fb.length){const T=fb[0];fanAxis=fl(T+12,17);fanAxisAt=T+12;
+  diag.push(`✓ blok temperatur wentylatora pod ${hx(T)}${fb.length>1?` (kandydatów: ${fb.length}, użyty pierwszy)`:''}`);
+  known.push({s:T,e:T+12,l:'progi 3 pkt bloku wentylatora'},{s:T+0x50,e:T+0x74,l:'wektor 8 pkt bloku wentylatora'});
+  [[T+12,'1'],[T+0x74,'2']].forEach(([a,n])=>{const v=fl(a,17);let w='';
+   for(let k=1;k<17;k++)if(!(v[k]>v[k-1])){w=`Wartości ${k} i ${k+1} są równe (${fmt(v[k-1])}). Jeśli to oś, interpolacja może działać źle. Ruszenie dowolnego suwaka przy włączonym „utrzymuj rosnący kształt” rozsunie je co 0,5 °C.`;break}
+   maps.push({id:'fv'+n,vec:true,title:`Temperatury wentylatora ${n} (17 pkt)`,sub:`wektor pod ${hx(a)} · prawdopodobnie progi albo oś sterowania wentylatorem, znaczenie niepotwierdzone`,kind:'rows',rows:1,axis:v.map((_,k)=>'#'+(k+1)),cells:v.map((_,k)=>a+k*4),min:80,max:130,step:.5,unit:'°C',axWarn:w})})}
+ else diag.push('✗ blok temperatur wentylatora (3 + 17 + 8 + 17) nie znaleziony');
+
+ if(best){const curves=fl(0,best.n).map((_,k)=>best.o+68*k),bad=curves.map((c,k)=>blk(c)===2?k+1:0).filter(Boolean);
+  diag.push(`✓ krzywe wentylatora: ${best.n} od ${hx(best.o)}${bad.length?`, nierosnące: ${bad.join(', ')}`:''}`);
+  maps.push({id:'fan',title:'Krzywe wentylatora',sub:`${best.n} krzywych × 17 punktów · od ${hx(best.o)} · wartości 0–100 (prawdopodobnie % wysterowania)`,kind:'curves',curves,axis:fanAxis?fanAxis.map(fmt):fl(0,17).map((_,k)=>k+1),axisNote:fanAxis?`oś prawdopodobnie „Temperatury wentylatora 1” (${hx(fanAxisAt)}, °C)`:'oś nieznana',min:0,max:100,step:.5,unit:'%',axWarn})}
+ else diag.push('krzywe wentylatora 6×17 nie występują w tym sofcie (jest tylko blok temperatur)');
+ if(fanAxis&&maps.some(m=>m.id==='fan'))fanAxisG=fanAxis.slice();
+ /* mapy własne */
+ userDefs().forEach((d,k)=>{const n=d.rows*d.cols;if(d.addr<0||d.addr+n*4>buf.byteLength){diag.push(`własna „${d.name}”: adres poza plikiem`);return}
+  const cells=fl(0,n).map((_,q)=>d.addr+q*4),r=RANGES[d.type]||RANGES.temp;
+  maps.push({id:'u'+k,uk:k,title:d.name,sub:`własna definicja · ${hx(d.addr)} · ${d.rows}×${d.cols}`,kind:'rows',rows:d.rows,axis:fl(0,d.cols).map((_,q)=>q+1),cells,min:r[0],max:r[1],step:r[2],unit:r[3],temp:d.type==='temp'})});
+ maps.forEach(m=>{m.all=m.kind==='curves'?m.curves.flatMap(c=>fl(0,17).map((_,k)=>c+k*4)):(m.cells||[]);
+  if(m.all.length)known.push({s:Math.min(...m.all),e:Math.max(...m.all)+4,l:m.title})});
+ segs.forEach(g=>known.push({s:g.s,e:g.s+0x20,l:'nagłówek segmentu '+g.pn}));
+}
+
+/* history: entries {cells:[values], raw:[{o,bytes}]} */
+const allCells=()=>maps.flatMap(m=>m.all);
+const snap=()=>allCells().map(F);
+function commit(){const s=snap();if(last&&s.some((v,i)=>!Object.is(v,last[i]))){hist.push({cells:last});if(hist.length>200)hist.shift()}last=s;$('undo').disabled=!hist.length;refresh()}
+function undo(){const e=hist.pop();if(!e)return;const u=new Uint8Array(buf);(e.raw||[]).forEach(r=>u.set(r.bytes,r.o));
+ const cs=allCells();if(e.cells.length===cs.length)cs.forEach((c,i)=>W(c,e.cells[i]));if(e.raw)detectMaps();last=snap();$('undo').disabled=!hist.length;render();refresh()}
+
+function shiftOf(m){const d=m.cells.map(c=>F(c)-OF(c)).sort((a,b)=>a-b);return Math.round(d[d.length>>1]*2)/2}
+function vkPos(m,o){const p=Math.max(0,Math.min(1,(o-m.min)/(m.max-m.min)));return `calc(${p} * (100% - 18px) + 9px)`}
+function eqHTML(m,cells,axis){
+ return `<div class="scroll"><div class="eq">${cells.map((c,k)=>{const v=F(c),o=OF(c),ch=!Object.is(v,o);
+  return `<div class="c${ch?' ch':''}${v<m.min||v>m.max?' out':''}" title="${hx(c)} · w pliku ${fmt(o)}"><span class="v">${fmt(v)}</span><span class="r">${ch?fmt(o):''}</span><div class="vt"><span class="vk${o<m.min||o>m.max?' mko':''}" style="bottom:${vkPos(m,o)};display:${ch?'block':'none'}"></span><input type="range" class="${ch?'chg':''}" min="${m.min}" max="${m.max}" step="${m.step}" value="${v}" data-a="${c}" data-m="${m.id}" aria-label="${esc(m.title)} ${esc(axis[k])}"></div><span class="x">${esc(axis[k])}</span></div>`}).join('')}</div></div>`}
+
+function render(){
+ const box=$('maps');
+ if(!maps.length){box.innerHTML=`<div class="card"><h2>Nie znaleziono map</h2><p class="meta">To oprogramowanie ma inny układ albo nie jest to odczyt E78. Zajrzyj do diagnostyki poniżej albo dodaj mapę ręcznie.</p></div>`+extraCards();return}
+ box.innerHTML=wizardCard()+maps.map(m=>{
+  if(m.vec){const v=m.cells.map(F);m.axWarn='';for(let k=1;k<v.length;k++)if(!(v[k]>v[k-1])){m.axWarn=`Wartości ${k} i ${k+1} są równe albo malejące (${fmt(v[k-1])} → ${fmt(v[k])}). Jeśli to oś, interpolacja może działać źle. Ruszenie dowolnego suwaka przy włączonym „utrzymuj rosnący kształt” rozsunie je co 0,5 °C.`;break}}
+  const warn=m.axWarn?`<div class="warnbox">${esc(m.axWarn)}</div>`:'';
+  if(m.kind==='info')return `<section class="card"><h2>${esc(m.title)}</h2><p class="meta">${esc(m.sub)}</p>${warn}</section>`;
+  const nch=m.all.filter(c=>!Object.is(OF(c),F(c))).length,rb=`<div class="refbox">${nch?`Zmienionych komórek: <b>${nch}</b> z ${m.all.length}. Pod wartością po zmianie (czerwoną) widać wartość z pliku (niebieską), a niebieskie kółko na suwaku pokazuje, gdzie była.`:'Bez zmian względem pliku.'}</div>`;
+  if(m.kind==='rows'){const per=m.cells.length/m.rows;
+   return `<section class="card" id="m-${m.id}"><h2>${esc(m.title)}</h2><p class="meta">${esc(m.sub)}</p>${warn}${rb}
+   <div class="lg"><span class="sw" style="background:var(--ref)"></span>tak jak w pliku<span class="sw" style="background:var(--chg)"></span>po zmianie${m.rows>1?' · wiersz 2 przerywaną':''}</div><svg class="chart" id="ch-${m.id}" role="img" aria-label="Wykres: ${esc(m.title)}"></svg>
+   ${m.vec?vecDesc(m):''}<p class="note" style="margin:0 0 10px">Zakres suwaków ${m.min}–${m.max} ${m.unit}. Wartości spoza zakresu${m.temp?' (np. fabryczne 105)':''} mają „!” i zmienią się dopiero po ruszeniu suwaka.${m.rows>1?' ':''}</p>
+   ${m.vec?masterHTML(m,'Przesuń wszystkie względem pliku','shift',-15,10,shiftOf(m),[0],v=>(v>0?'+':'')+fmt(v)+' '+m.unit,'w pliku: 0 '+m.unit):masterHTML(m,'Ustaw wszystkie','master',m.min,m.max,F(m.cells[0]),m.cells.map(OF),v=>fmtRange(m.cells.map(F),m.unit),'w pliku: '+fmtRange(m.cells.map(OF),m.unit))}
+   ${[...Array(m.rows)].map((_,r)=>`${m.rows>1?`<div class="rowlbl">Wiersz ${r+1}</div>`:''}${eqHTML(m,m.cells.slice(r*per,(r+1)*per),m.axis)}`).join('')}
+   <div class="acts">${m.vec?`<label class="chk"><input type="checkbox" class="mono" ${mono?'checked':''}> utrzymuj rosnący kształt</label>`:''}<button data-reset="${m.id}">Przywróć wczytane</button>${m.uk!==undefined?`<button data-del="${m.uk}">Usuń tę definicję</button>`:''}</div></section>`}
+  const c=m.curves[curveSel]||m.curves[0],cells=[...Array(17)].map((_,k)=>c+k*4);
+  m.bad=m.curves.map((a,k)=>{const v=fl(a,17);return v.some((x,j)=>j&&x<v[j-1])?k+1:0}).filter(Boolean);
+  const bw=m.bad.length?`<div class="warnbox">Krzywa ${m.bad.join(', ')} ma spadek wartości (np. 100 → 99), więc nie rośnie. To zwykle błąd moda: zmieniono część punktów, a sąsiednie zostały. Ruszenie dowolnego suwaka tej krzywej przy włączonym „utrzymuj rosnący kształt” ją wyrówna.</div>`:'';
+  const cch=a=>[...Array(17)].some((_,j)=>!Object.is(OF(a+j*4),F(a+j*4)));
+  return `<section class="card" id="m-fan"><h2>${esc(m.title)}</h2><p class="meta">${esc(m.sub)} · ${esc(m.axisNote)}</p>${warn}${bw}${rb}
+  <div class="tabs">${m.curves.map((a,k)=>`<button data-curve="${k}" aria-pressed="${k===curveSel}">Krzywa ${k+1}${(m.bad||[]).includes(k+1)?' ⚠':''}${cch(a)?' •':''}</button>`).join('')}</div>
+  <div class="lg"><span class="sw" style="background:var(--ref)"></span>krzywa ${curveSel+1} w pliku<span class="sw" style="background:var(--chg)"></span>po zmianie<span class="sw" style="background:var(--line)"></span>pozostałe</div><svg class="chart" id="ch-fan" role="img" aria-label="Wykres krzywej wentylatora"></svg>
+  <p class="note" style="margin:0 0 8px">Niebieska: krzywa tak jak w pliku, czerwona: po zmianie, szare: pozostałe krzywe. Kropka na zakładce oznacza zmienioną krzywą. Suwaki poniżej dotyczą krzywej ${curveSel+1} (${hx(c)}).</p>
+  ${eqHTML(m,cells,m.axis)}
+  ${fanTable(m)}
+  <div class="acts"><label class="chk"><input type="checkbox" class="mono" ${mono?'checked':''}> utrzymuj rosnący kształt</label><button data-reset="fan">Przywróć wczytane</button></div></section>`}).join('');
+
+ box.innerHTML+=extraCards();
+ drawAll();decorateWiz();
+}
+
+let uf={name:'Moja mapa',addr:'',rows:1,cols:7,type:'temp'};
+function ufPreview(){const a=parseInt(String(uf.addr).replace(/^0x/i,''),16),n=Math.max(1,uf.rows|0)*Math.max(1,uf.cols|0);
+ if(!buf||isNaN(a)||!/^(0x)?[0-9a-f]+$/i.test(String(uf.addr).trim()))return 'Podaj adres, a zobaczysz tu pierwsze wartości spod niego.';
+ if(a%4)return 'Adres nie jest podzielny przez 4. Wartości float w tej kalibracji leżą na adresach podzielnych przez 4.';
+ if(a+n*4>buf.byteLength)return 'Mapa wychodzi poza koniec pliku.';
+ return 'Podgląd: '+fl(a,Math.min(n,24)).map(fmt).join(', ')+(n>24?' …':'');}
+function extraCards(){
+ const defs=userDefs(),sel=v=>uf.type===v?' selected':'';
+ return `<section class="card" id="ucard"><h2>Własne mapy</h2>
+ <p class="meta">Dla kalibracji ${esc(calKey().slice(8))}. Definicje zapisują się w tej przeglądarce i są przypisane do numerów kalibracji, więc przy tym samym sofcie wczytają się same. Możesz je wyeksportować do JSON i wczytać gdzie indziej. Adres weź z listy różnic, z WinOLS albo z DiffHeksa. Wartości to float big-endian (4 B).</p>
+ <div class="form">
+  <label>Nazwa<input id="u-name" value="${esc(uf.name)}"></label>
+  <label>Adres (hex)<input id="u-addr" value="${esc(uf.addr)}" placeholder="0x7854C" autocomplete="off"></label>
+  <label>Wiersze<input id="u-rows" type="number" min="1" max="16" value="${uf.rows}"></label>
+  <label>Kolumny<input id="u-cols" type="number" min="1" max="64" value="${uf.cols}"></label>
+  <label>Rodzaj<select id="u-type"><option value="temp"${sel('temp')}>Temp. 83–95 °C</option><option value="pct"${sel('pct')}>% 0–100</option><option value="any"${sel('any')}>Dowolna</option></select></label>
+ </div>
+ <p class="note" id="u-prev">${esc(ufPreview())}</p>
+ <div class="acts"><button id="u-add">Dodaj mapę</button><button id="u-exp"${defs.length?'':' disabled'}>Eksportuj definicje (${defs.length})</button><label class="btn">Importuj definicje<input type="file" id="u-imp" accept=".json,application/json"></label></div></section>
+ <details class="card"><summary><b>Diagnostyka wykrywania</b></summary><ul class="diag">${diag.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="acts"><button id="d-copy">Kopiuj diagnostykę</button></div></details>`}
+async function saveFile(name,data,ext){
+ if(!dl&&window.claude?.use){try{dl=await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))])}catch(e){}}
+ if(dl){try{await dl.save({filename:name,data});return true}catch(e){toast(e?.code==='declined'?'Zapis anulowany':'Nie udało się zapisać: '+(e?.message||e?.code||e));return false}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}
+function redetect(msg){detectMaps();last=snap();render();refresh();if(msg)toast(msg)}
+$('maps').addEventListener('input',e=>{const t=e.target;if(!t.id||!t.id.startsWith('u-')||t.id==='u-imp')return;
+ const k=t.id.slice(2);uf[k]=k==='rows'||k==='cols'?+t.value:t.value;const p=$('u-prev');if(p)p.textContent=ufPreview()});
+$('maps').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='u-add'){const a=parseInt(String(uf.addr).trim().replace(/^0x/i,''),16),r=uf.rows|0,c=uf.cols|0;
+  if(!/^(0x)?[0-9a-f]+$/i.test(String(uf.addr).trim())||isNaN(a)){toast('Nieprawidłowy adres');return}
+  if(a%4){toast('Adres musi być podzielny przez 4');return}
+  if(r<1||c<1||r*c>1024){toast('Wiersze × kolumny: od 1 do 1024');return}
+  if(a+r*c*4>buf.byteLength){toast('Mapa wychodzi poza plik');return}
+  setDefs([...userDefs(),{name:(uf.name||'Mapa').slice(0,60),addr:a,rows:r,cols:c,type:uf.type}]);redetect('Dodano mapę „'+uf.name+'” pod '+hx(a))}
+ if(b.dataset.del!==undefined){const d=userDefs();d.splice(+b.dataset.del,1);setDefs(d);redetect('Usunięto definicję')}
+ if(b.id==='u-exp'){const j=JSON.stringify({format:'e78-mapy',version:1,kalibracja:calKey().slice(8),mapy:userDefs().map(d=>({...d,addr:hx(d.addr)}))},null,1);
+  if(await saveFile('E78_mapy_'+calKey().slice(8).slice(0,40)+'.json',j))toast('Wyeksportowano definicje')}
+ if(b.id==='d-copy'){try{await navigator.clipboard.writeText(diag.join('\n'));toast('Skopiowano diagnostykę')}catch(err){toast('Schowek niedostępny, zaznacz tekst ręcznie')}}
+});
+$('maps').addEventListener('change',e=>{if(e.target.id!=='u-imp')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+ f.text().then(t=>{const j=JSON.parse(t);if(j.format!=='e78-mapy'||!Array.isArray(j.mapy))throw 0;
+  const defs=j.mapy.map(d=>({name:String(d.name).slice(0,60),addr:parseInt(String(d.addr).replace(/^0x/i,''),16),rows:d.rows|0,cols:d.cols|0,type:RANGES[d.type]?d.type:'temp'})).filter(d=>!isNaN(d.addr)&&d.rows>0&&d.cols>0);
+  const key='e78maps:'+j.kalibracja;
+  if(key!==calKey()){memDefs[key]=defs;try{localStorage.setItem(key,JSON.stringify(defs))}catch(err){}toast(`Zapisano definicje dla kalibracji ${j.kalibracja}. Ten plik ma inną (${calKey().slice(8)}), więc pokażą się po wczytaniu pasującego pliku.`);return}
+  setDefs(defs);redetect(`Wczytano ${defs.length} definicji`)}).catch(()=>toast('To nie jest plik definicji z tego programu'))});
+
+/* ===== kreator: zmiany regułami, zawsze liczone od wartości wczytanych ===== */
+let wiz={target:90,mode:'cap',floor:85,start:100,power:0,drop:0};
+const r1=v=>Math.round(v*10)/10;
+const tempMaps=()=>maps.filter(m=>m.temp);
+const curveMap=()=>maps.find(m=>m.id==='fan');
+const vecMaps=()=>maps.filter(m=>m.vec);
+const ramp=T=>Math.max(0,Math.min(1,(T-wiz.start)/8));
+function thermoNew(m,o){
+ if(wiz.mode==='cap'||wiz.target<=wiz.floor)return o>wiz.target?wiz.target:o;
+ const hi=Math.max(...m.cells.map(OF));if(hi<=wiz.target||o<=wiz.floor)return o;
+ return r1(wiz.floor+(o-wiz.floor)*(wiz.target-wiz.floor)/(hi-wiz.floor));
+}
+function applyThermo(){tempMaps().forEach(m=>m.cells.forEach(c=>W(c,thermoNew(m,OF(c)))))}
+function applyFan(){
+ const cm=curveMap();
+ if(cm&&fanAxisG){cm.curves.forEach(c=>{let prev=0;for(let k=0;k<17;k++){const o=OF(c+k*4);let v=o+(100-o)*wiz.power/100*ramp(fanAxisG[k]);v=Math.min(100,Math.max(prev,Math.round(v*2)/2));W(c+k*4,v);prev=v}})}
+ else vecMaps().forEach(m=>{let prev=-1e9;m.cells.forEach((c,k)=>{const o=OF(c);let v=r1(o-wiz.drop*ramp(o));if(k&&v<prev+.5)v=prev+.5;W(c,v);prev=v})});
+}
+function thermoSummary(){let n=0,t=0,lo=1e9,hi=-1e9;tempMaps().forEach(m=>m.cells.forEach(c=>{t++;const o=OF(c),v=thermoNew(m,o);if(v!==o){n++;hi=Math.max(hi,o)}lo=Math.min(lo,v)}));
+ return t?`Zmieni ${n} z ${t} komórek${n?`, najwyższa wczytana ${fmt(hi)} °C`:''}. Wartości ${wiz.mode==='cap'?`do ${fmt(wiz.target)}`:`do ${fmt(wiz.floor)}`} °C zostają bez zmian.`:'Brak map temperatury.'}
+function fanSummary(){
+ const cm=curveMap();
+ if(cm&&fanAxisG){if(!wiz.power)return `Poniżej ${wiz.start} °C nic się nie zmienia. Przesuń „Siłę”, żeby wentylator mocniej pracował przy wyższej temperaturze.`;
+  const ks=[0,1,2].map(i=>fanAxisG.findIndex(T=>T>=wiz.start+4*i)).filter(k=>k>=0),c=cm.curves[curveSel]||cm.curves[0];
+  const ft=(f)=>fanTemps(fl(0,17).map((_,k)=>f(c+k*4)),fanAxisG),fo=ft(OF),fn=ft(F);
+  return `Krzywa ${curveSel+1} załącza się przy ${tC(fo.on)}${tC(fo.on)!==tC(fn.on)?' → '+tC(fn.on):''}, 50% przy ${tC(fo.half)} → ${tC(fn.half)}. Punkty: `+ks.map(k=>{const o=OF(c+k*4);const v=Math.min(100,o+(100-o)*wiz.power/100*ramp(fanAxisG[k]));return `${fmt(fanAxisG[k])} °C: ${fmt(o)}% → ${fmt(Math.round(v*2)/2)}%`}).join(' · ')+`. Poniżej ${wiz.start} °C bez zmian.`}
+ if(vecMaps().length)return wiz.drop?`Progi powyżej ${wiz.start} °C niższe o maks. ${fmt(wiz.drop)} °C (pełne obniżenie od ${wiz.start+8} °C), niższe bez zmian. Kolejność zostaje rosnąca.`:`Poniżej ${wiz.start} °C nic się nie zmienia. Przesuń „Obniż o”, żeby wentylator włączał się wcześniej w zakresie wysokich temperatur.`;
+ return 'Nie znaleziono map wentylatora.'}
+function wizardCard(){
+ const tm=tempMaps().length,cm=curveMap(),vm=vecMaps().length,ck=(a,b)=>a===b?' checked':'';
+ return `<section class="card" id="wiz"><h2>Szybka zmiana</h2><p class="meta">Liczone zawsze od wartości wczytanych. Ruszenie tych suwaków nadpisuje ręczne zmiany w tych mapach, a ręczne suwaki niżej służą do dopracowania.</p>
+ <div class="opt"><button id="w-opt" class="main">Ustaw zalecane</button><span>Termostat: sufit 95 °C. Wentylator: ${curveMap()&&fanAxisG?'mocniej od 100 °C, siła 30%':'progi powyżej 100 °C niższe o 2,5 °C'}. Nigdy nie podnosi temperatury, którą już masz niżej. Reszta map bez zmian.</span></div>
+ ${tm?`<h3 class="wh">Termostat</h3>
+ <div class="wrow"><label for="w-target">Temperatura docelowa</label><input type="range" id="w-target" data-w="target" min="83" max="95" step="0.5" value="${wiz.target}"><output>${fmt(wiz.target)} °C</output></div>
+ <div class="wopts"><label class="chk"><input type="radio" name="w-mode" value="cap"${ck(wiz.mode,'cap')}> Sufit: obniż tylko to, co wyżej</label><label class="chk"><input type="radio" name="w-mode" value="shape"${ck(wiz.mode,'shape')}> Zachowaj kształt</label></div>
+ ${wiz.mode==='shape'?`<div class="wrow"><label for="w-floor">Nie ruszaj poniżej</label><input type="range" id="w-floor" data-w="floor" min="75" max="${Math.max(75,wiz.target-1)}" step="0.5" value="${Math.min(wiz.floor,wiz.target-1)}"><output>${fmt(wiz.floor)} °C</output></div>`:''}
+ <p class="note" id="w-tsum">${esc(thermoSummary())}</p>`:''}
+ ${cm&&fanAxisG?`<h3 class="wh">Wentylator (krzywe)</h3>
+ <div class="wrow"><label for="w-start">Mocniej od</label><input type="range" id="w-start" data-w="start" min="90" max="115" step="1" value="${wiz.start}"><output>${wiz.start} °C</output></div>
+ <div class="wrow"><label for="w-power">Siła</label><input type="range" id="w-power" data-w="power" min="0" max="100" step="5" value="${wiz.power}"><output>${wiz.power}%</output></div>
+ <p class="note" id="w-fsum">${esc(fanSummary())}</p><p class="note">„Siła” przybliża wysterowanie do 100%: przy 50% punkt z 60% idzie na 80%. Wzmocnienie narasta przez 8 °C od temperatury startu, a niżej krzywe zostają jak były. Dotyczy wszystkich ${cm.curves.length} krzywych.</p>`
+ :vm?`<h3 class="wh">Wentylator (progi temperatur)</h3>
+ <div class="wrow"><label for="w-start">Od temperatury</label><input type="range" id="w-start" data-w="start" min="90" max="115" step="1" value="${wiz.start}"><output>${wiz.start} °C</output></div>
+ <div class="wrow"><label for="w-drop">Obniż o</label><input type="range" id="w-drop" data-w="drop" min="0" max="8" step="0.5" value="${wiz.drop}"><output>${fmt(wiz.drop)} °C</output></div>
+ <p class="note" id="w-fsum">${esc(fanSummary())}</p><p class="note">Niższy próg albo punkt osi oznacza, że wentylator dochodzi do danego wysterowania przy niższej temperaturze, czyli kręci mocniej w gorącym zakresie. Dotyczy obu wektorów 17-punktowych.</p>`:''}
+ </section>`}
+let fanAxisG=null;
+$('maps').addEventListener('click',e=>{if(!e.target.closest('#w-opt'))return;
+ wiz={...wiz,mode:'cap',target:95,floor:85,start:100,power:30,drop:2.5};
+ /* zalecane nie cofa twoich zmian: termostat nigdy w górę, wentylator nigdy słabiej niż teraz */
+ const tc=tempMaps().flatMap(m=>m.cells),cm=curveMap(),fc=cm&&fanAxisG?cm.all:vecMaps().flatMap(m=>m.cells);
+ const before=new Map([...tc,...fc].map(c=>[c,F(c)]));
+ if(tc.length)applyThermo();
+ if(fc.length)applyFan();
+ let kept=0;
+ tc.forEach(c=>{const v=before.get(c);if(v<F(c)){W(c,v);kept++}});
+ fc.forEach(c=>{const v=before.get(c);if(cm&&fanAxisG?v>F(c):v<F(c)){W(c,v);kept++}});
+ commit();render();
+ toast('Ustawiono zalecane: termostat maks. 95 °C, wentylator mocniej od 100 °C.'+(kept?` ${kept} komórek zostawiłem tak jak były, bo miały już niższą temperaturę albo mocniejszy wentylator.`:''))});
+$('maps').addEventListener('input',e=>{const t=e.target;
+ if(t.name==='w-mode'){wiz.mode=t.value;if(wiz.floor>=wiz.target)wiz.floor=Math.max(75,wiz.target-5);applyThermo();commit();render();return}
+ const k=t.dataset.w;if(!k)return;wiz[k]=+t.value;
+ if(k==='target'&&wiz.floor>=wiz.target)wiz.floor=Math.max(75,wiz.target-5);
+ const out=t.closest('.wrow')?.querySelector('output');if(out)out.textContent=k==='power'?wiz.power+'%':fmt(wiz[k])+' °C';
+ if(k==='target'||k==='floor'){applyThermo();tempMaps().forEach(syncEq);const s=$('w-tsum');if(s)s.textContent=thermoSummary()}
+ else{applyFan();(curveMap()?[curveMap()]:vecMaps()).forEach(syncEq);const s=$('w-fsum');if(s)s.textContent=fanSummary()}});
+$('maps').addEventListener('change',e=>{if(e.target.dataset.w){commit();render()}});
+
+/* temperatury załączania wentylatora z krzywej: pierwszy punkt > 0 %, 50 % (interpolowane), pierwszy punkt 100 % */
+function fanTemps(vals,ax){
+ const k0=vals.findIndex(v=>v>0),k1=vals.findIndex(v=>v>=100);
+ let h=null;const k=vals.findIndex(v=>v>=50);
+ if(k===0)h=ax[0];else if(k>0)h=ax[k-1]+(50-vals[k-1])/(vals[k]-vals[k-1])*(ax[k]-ax[k-1]);
+ return {on:k0>=0?ax[k0]:null,half:h,full:k1>=0?ax[k1]:null}}
+const tC=t=>t==null?'—':fmt(Math.round(t*2)/2)+' °C';
+function ftCell(a,b){return Object.is(a,b)||tC(a)===tC(b)?`<span class="fo">${tC(a)}</span>`:`<span class="fo">${tC(a)}</span> → <span class="fn">${tC(b)}</span>`}
+function fanTable(m){
+ const ax=fanAxisG;if(!ax)return '';
+ return `<div class="ftw"><h3 class="wh" style="margin-top:14px">Temperatury załączania wentylatora</h3>
+ <p class="note" style="margin:0 0 8px">Odczytane z krzywych i osi temperatury: <span class="fo">niebieskie</span> tak jak w pliku, <span class="fn">czerwone</span> po zmianie. „Załącza się” to pierwszy punkt osi z wysterowaniem powyżej 0%, „50%” jest interpolowane między punktami, „pełna moc” to pierwszy punkt ze 100%.</p>
+ <div class="scroll"><table class="ft"><thead><tr><th>Krzywa</th><th>Załącza się</th><th>50%</th><th>Pełna moc</th></tr></thead><tbody>${m.curves.map((c,i)=>{
+  const o=fanTemps(fl(0,17).map((_,k)=>OF(c+k*4)),ax),n=fanTemps(fl(0,17).map((_,k)=>F(c+k*4)),ax);
+  return `<tr${i===curveSel?' class="sel"':''}><td>Krzywa ${i+1}</td><td>${ftCell(o.on,n.on)}</td><td>${ftCell(o.half,n.half)}</td><td>${ftCell(o.full,n.full)}</td></tr>`}).join('')}</tbody></table></div></div>`}
+function vecDesc(m){
+ const o=m.cells.map(OF),n=m.cells.map(F),pick=[0,8,16];
+ return `<p class="note" style="margin:0 0 10px"><b>Jeśli ten wektor to progi załączania kolejnych stopni wentylatora</b> (nie jest to potwierdzone), wentylator załącza się: ${pick.map(k=>`stopień ${k+1}: ${ftCell(o[k],n[k])}`).join(' · ')}. Jeśli to oś krzywych, niższa wartość też oznacza, że wentylator osiąga dane wysterowanie przy niższej temperaturze.</p>`}
+
+function fmtRange(vs,u){const a=Math.min(...vs),b=Math.max(...vs);return a===b?`${fmt(a)} ${u}`:`${fmt(a)}–${fmt(b)} ${u}`}
+function masterHTML(m,label,kind,min,max,val,fileVals,curTxt,fileTxt){
+ const pos=v=>Math.max(0,Math.min(1,(v-min)/(max-min)));
+ const marks=[...new Set(fileVals)].map(v=>`<span class="mk${v<min||v>max?' mko':''}" style="left:calc(${pos(v)} * (100% - 22px) + 11px)" title="w pliku ${fmt(v)}"></span>`).join('');
+ const ch=m.cells.some(c=>!Object.is(F(c),OF(c)));
+ return `<div class="master"><label for="ms-${m.id}">${label}</label><div class="mtrack">${marks}<input type="range" class="${ch?'chg':''}" id="ms-${m.id}" data-${kind}="${m.id}" min="${min}" max="${max}" step="${kind==='shift'?0.5:m.step}" value="${val}"></div><div class="mval"><output id="mo-${m.id}" class="${ch?'chg':''}">${curTxt(val)}</output><span class="mf">${esc(fileTxt)}</span></div></div>`}
+
+function decorateWiz(){
+ const w=$('wiz');if(!w)return;
+ const tc=tempMaps().flatMap(m=>m.cells),cm=curveMap(),fc=cm&&fanAxisG?cm.all:vecMaps().flatMap(m=>m.cells);
+ const tch=tc.some(c=>!Object.is(F(c),OF(c))),fch=fc.some(c=>!Object.is(F(c),OF(c)));
+ const fileMax=tc.length?Math.max(...tc.map(OF)):null;
+ w.querySelectorAll('input[type=range][data-w]').forEach(inp=>{
+  const k=inp.dataset.w,ch=(k==='target'||k==='floor')?tch:fch;
+  if(!inp.parentElement.classList.contains('mtrack')){const d=document.createElement('div');d.className='mtrack';inp.before(d);d.append(inp);
+   const base=k==='target'?fileMax:(k==='power'||k==='drop')?0:null;
+   if(base!=null){const mn=+inp.min,mx=+inp.max,p=Math.max(0,Math.min(1,(base-mn)/(mx-mn))),r=document.createElement('span');
+    r.className='mk'+(base<mn||base>mx?' mko':'');r.title=k==='target'?`najwyższa w pliku ${fmt(base)} °C`:'bez zmian';r.style.left=`calc(${p} * (100% - 22px) + 11px)`;d.prepend(r)}}
+  inp.classList.toggle('chg',ch);const o=inp.parentElement.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.classList.toggle('chg',ch)});
+}
+
+function chart(svg,xl,series,y0,y1,ticks){
+ if(!svg)return;const Wd=svg.clientWidth||600,H=230,l=38,r=12,t=10,b=28,n=xl.length;
+ const X=k=>l+(Wd-l-r)*k/Math.max(1,n-1),Y=v=>t+(H-t-b)*(1-(Math.min(y1,Math.max(y0,v))-y0)/(y1-y0));
+ let g='';for(const v of ticks)g+=`<line x1="${l}" x2="${Wd-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}</text>`;
+ const step=Math.ceil(n/Math.max(2,Math.floor((Wd-l-r)/44)));xl.forEach((a,k)=>{if(k%step===0||k===n-1)g+=`<text x="${X(k)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(a)}</text>`});
+ for(const s of series){const pts=s.v.map((v,k)=>isNaN(v)?null:X(k)+','+Y(v)).filter(Boolean).join(' ');
+  g+=`<polyline fill="none" stroke="${s.c}" stroke-width="${s.w||2.5}" ${s.d?`stroke-dasharray="${s.d}"`:''} points="${pts}"/>`;
+  if(s.dots)g+=s.v.map((v,k)=>isNaN(v)?'':`<circle cx="${X(k)}" cy="${Y(v)}" r="${s.dots}" fill="${s.c}"/>`).join('')}
+ svg.setAttribute('viewBox',`0 0 ${Wd} ${H}`);svg.innerHTML=g;
+}
+function drawAll(){
+ maps.forEach(m=>{
+  const svg=$('ch-'+m.id);if(!svg)return;
+  if(m.kind==='rows'){const per=m.cells.length/m.rows,ser=[],vals=[];
+   for(let r=0;r<m.rows;r++){const cs=m.cells.slice(r*per,(r+1)*per),d=r?'7 5':'';
+    const ov=cs.map(OF);vals.push(...ov);ser.push({v:ov,c:'var(--ref)',d,w:3,dots:4});
+    const cv=cs.map(F);vals.push(...cv);ser.push({v:cv,c:'var(--chg)',d,w:2.5,dots:3.5})}
+   const f=vals.filter(v=>!isNaN(v));let y0=Math.floor((Math.min(...f,m.min)-2)/5)*5,y1=Math.ceil((Math.max(...f,m.max)+2)/5)*5;
+   const tk=[];for(let v=y0;v<=y1;v+=5)tk.push(v);
+   chart(svg,m.axis,ser,y0,y1,tk)}
+  else if(m.kind==='curves'){const c=m.curves[curveSel],ix=[...Array(17)].map((_,k)=>c+k*4),ser=[];
+   m.curves.forEach((a,k)=>{if(k!==curveSel)ser.push({v:[...Array(17)].map((_,j)=>F(a+j*4)),c:'var(--line)',w:1.5})});
+   ser.push({v:ix.map(OF),c:'var(--ref)',w:3,dots:4});
+   ser.push({v:ix.map(F),c:'var(--chg)',w:2.5,dots:3.5});
+   chart(svg,m.axis,ser,0,100,[0,25,50,75,100])}
+ });
+}
+const ro=new ResizeObserver(()=>drawAll());ro.observe($('maps'));
+
+function setCell(m,a,v){
+ W(a,v);
+ if(m.vec&&mono){const c=m.cells[0],k=(a-c)/4,st=.5;
+  for(let j=k+1;j<17;j++){const p=F(c+(j-1)*4)+st;if(F(c+j*4)<p)W(c+j*4,p)}
+  for(let j=k-1;j>=0;j--){const n=F(c+(j+1)*4)-st;if(F(c+j*4)>n)W(c+j*4,n)}}
+ if(m.id==='fan'&&mono){const c=m.curves[curveSel],k=(a-c)/4;
+  for(let j=k+1;j<17;j++){const p=F(c+(j-1)*4);if(F(c+j*4)<p)W(c+j*4,p)}
+  for(let j=k-1;j>=0;j--){const n=F(c+(j+1)*4);if(F(c+j*4)>n)W(c+j*4,n)}}
+}
+function syncEq(m){
+ document.querySelectorAll(`input[data-m="${m.id}"]`).forEach(inp=>{const a=+inp.dataset.a,v=F(a),o=OF(a),ch=!Object.is(v,o);inp.value=v;const c=inp.closest('.c');
+  c.querySelector('.v').textContent=fmt(v);c.querySelector('.r').textContent=ch?fmt(o):'';inp.classList.toggle('chg',ch);
+  const k=c.querySelector('.vk');if(k)k.style.display=ch?'block':'none';
+  c.classList.toggle('ch',ch);c.classList.toggle('out',v<+inp.min||v>+inp.max)});
+ const ms=$('ms-'+m.id);if(ms)ms.classList.toggle('chg',m.cells?m.cells.some(c=>!Object.is(F(c),OF(c))):false);
+ decorateWiz();
+ drawAll();
+}
+
+$('maps').addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.a){const m=maps.find(x=>x.id===t.dataset.m);setCell(m,+t.dataset.a,+t.value);syncEq(m)}
+ else if(t.dataset.shift){const m=maps.find(x=>x.id===t.dataset.shift),d=+t.value;m.cells.forEach(c=>W(c,OF(c)+d));if(mono)for(let j=1;j<m.cells.length;j++){const p=F(m.cells[j-1])+.5;if(F(m.cells[j])<p)W(m.cells[j],p)}{const o=$('mo-'+m.id);o.textContent=(d>0?'+':'')+fmt(d)+' '+m.unit;o.classList.toggle('chg',m.cells.some(c=>!Object.is(F(c),OF(c))))}syncEq(m)}
+ else if(t.dataset.master){const m=maps.find(x=>x.id===t.dataset.master);m.cells.forEach(c=>W(c,+t.value));{const o=$('mo-'+m.id);o.textContent=fmtRange(m.cells.map(F),m.unit);o.classList.toggle('chg',m.cells.some(c=>!Object.is(F(c),OF(c))))}syncEq(m)}
+ else if(t.classList.contains('mono')){mono=t.checked;document.querySelectorAll('input.mono').forEach(x=>x.checked=mono)}
+});
+$('maps').addEventListener('change',e=>{if(e.target.dataset.a||e.target.dataset.master||e.target.dataset.shift){commit();render()}});
+$('maps').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.curve!==undefined){curveSel=+b.dataset.curve;render()}
+ if(b.dataset.reset){const m=maps.find(x=>x.id===b.dataset.reset);m.all.forEach(c=>W(c,OF(c)));commit();render();toast('Przywrócono wartości z wczytanego pliku: '+m.title)}
+});
+
+function regions(a,b,len){
+ const r=[];let s=-1,p=-1;
+ for(let i=0;i<len;i++){if(a[i]!==b[i]){if(s<0)s=i;else if(i-p>8){r.push([s,p+1]);s=i}p=i}}
+ if(s>=0)r.push([s,p+1]);
+ return r.map(([s,e])=>({s:s&~3,e:(e+3)&~3}));
+}
+function labelsOf(s,e){const l=known.filter(k=>k.s<e&&k.e>s).map(k=>k.l);
+ let covered=0;for(let i=s;i<e;i+=4)if(known.some(k=>i>=k.s&&i<k.e))covered++;
+ return {l,outside:covered<(e-s)/4}}
+const looksFloat=v=>v===0||(Math.abs(v)>1e-6&&Math.abs(v)<1e7);
+
+function refresh(){
+ /* session changes */
+ const u=new Uint8Array(buf),ou=new Uint8Array(odv.buffer),ch=regions(ou,u,u.length);
+ let nc=0;const rows=[];ch.forEach(g=>{for(let o=g.s;o<g.e;o+=4){const a=OF(o),v=F(o);if(Object.is(a,v))continue;nc++;
+  if(rows.length<300)rows.push(`<div><b>${hx(o)}</b> ${fmt(a)} → <b>${fmt(v)}</b> <span style="color:var(--mut)">${esc(labelsOf(o,o+4).l.join(', ')||'poza mapami')}</span></div>`)}});
+ $('chgsum').textContent=nc?`${nc} zmienionych słów (4 B)`:'Brak zmian względem wczytanego pliku';
+ $('chg').innerHTML=rows.join('');$('reset').disabled=!nc;
+}
+
+
+
+/* ===== integracja z DiffHex ===== */
+function paint(){if(curPane&&window.__e78repaint){try{window.__e78repaint(curPane)}catch(_){}}}
+['input','change','click'].forEach(ev=>root.addEventListener(ev,()=>paint()));
+function bind(p){
+ curPane=p;buf=p.data;
+ dv=new DataView(p.data.buffer,p.data.byteOffset,p.data.byteLength);
+ odv=new DataView(p.orig.buffer,p.orig.byteOffset,p.orig.byteLength);
+ fname=p.name||('okno '+p.tag);hist=[];curveSel=0;
+ segs=segsOf(dv);detectMaps();last=snap();
+ render();refresh();
+ const nm=maps.filter(m=>m.kind!=='info').length;
+ $('finfo').textContent='Okno '+p.tag+' \u00b7 '+fname+' \u00b7 '+buf.byteLength.toLocaleString('pl-PL')+' B \u00b7 segment\u00f3w: '+segs.length+' \u00b7 map: '+nm;
+ $('undo').disabled=true;
+}
+function detect(p){
+ if(!p||!p.data||!p.data.length)return false;
+ const L=p.data.byteLength;if(L!==0x300000&&L!==0x300400)return false;
+ try{const d=new DataView(p.data.buffer,p.data.byteOffset,L);return segsOf(d).length>=1}catch(_){return false}
+}
+$('undo').addEventListener('click',()=>{undo();paint()});
+$('reset').addEventListener('click',()=>{
+ if(!curPane)return;buf.set(curPane.orig);detectMaps();last=snap();$('undo').disabled=true;render();refresh();paint();
+ toast('Przywr\u00f3cono warto\u015bci z wczytanego pliku w oknie '+curPane.tag);
+});
+window.__e78={
+ detect,
+ onLoad(p){
+  if(detect(p)){bind(p);setToggle(true);show(true);
+   toast('Wykryto plik Delco E78 w oknie '+p.tag+' \u2013 panel termostatu i wentylatora gotowy.');}
+  else if(curPane===p){curPane=null;setToggle(false);show(false);}
+ },
+ open(p){bind(p);setToggle(true);show(true);}
+};
 })();
 </script>
 
