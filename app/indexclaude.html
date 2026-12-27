@@ -19129,7 +19129,7 @@ function sums(d){
 
 const $=s=>document.querySelector(s);
 const hx=(v,w)=>v.toString(16).toUpperCase().padStart(w,"0");
-const ROWB=16, RH=20;
+let ROWB=16; const RH=20;
 let mergeGap=4, compare=true, sync=true, scrollLock=true, shiftRows=[0,0,0], act=0, regions=[], toastT=0, cOpen=false, lay="side";
 /* przesunięcie okien przy wspólnym przewijaniu (w wierszach po 16 B); zero = ten sam adres */
 const shifted=()=>scrollLock&&shiftRows.some(v=>v!==shiftRows[0]);
@@ -19137,6 +19137,7 @@ const peerTop=(p,o)=>Math.max(0,Math.round(p.view.scrollTop/RH)*RH+(shiftRows[o.
 const peerAddr=(p,o,a)=>a+(shiftRows[o.i]-shiftRows[p.i])*ROWB;
 /* zapamiętane ustawienia (tylko w tej przeglądarce) */
 let booted=false;const PKEY="hexdiff-prefs";let prefs={};try{prefs=JSON.parse(localStorage.getItem(PKEY)||"{}")||{}}catch(_){prefs={}}
+if(prefs.rowb>=1&&prefs.rowb<=64)ROWB=prefs.rowb|0;
 let ctxHL=null,ctxHLon=prefs.ctxHL!==false,ctxHLView=null;   // podświetlenie kontekstu zmian (przenoszenie wg kontekstu)
 let ctxHLrest=prefs.ctxHLrest===true;   // podświetlaj kontekst tylko dla zmian pozostałych do wykonania
 let diffHL=prefs.diffHL!==false;   // podświetlanie różnic między plikami (można wyłączyć)
@@ -19201,7 +19202,7 @@ function buildPane(p){
     <div class="pact"><button type="button" data-a="new" title="Utwórz nowy, pusty plik w tym oknie">Nowy</button><label class="btn">Otwórz<input type="file" hidden></label>
     <button type="button" data-a="undo">Cofnij</button><button type="button" data-a="revert">Przywróć</button><button type="button" data-a="clear" class="clrb" title="Usuń plik z tego okna">Wyczyść</button>
     <select class="savefmt" data-savefmt title="${_L("Format zapisu: binarny (domyślnie), Intel HEX albo tekstowy hex")}"><option value="bin">💾 .bin</option><option value="ihex">💾 .hex (Intel)</option><option value="hextext">💾 .hex (tekst)</option></select><button type="button" class="primary" data-a="save">Zapisz</button>${p.i===2?_L('<button type="button" data-a="close" title="Zamknij okno C (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):p.i===1?_L('<button type="button" data-a="close" title="Zamknij okno B (usuwa wczytany plik – zapyta o potwierdzenie)">✕ Zamknij</button>'):""}</div></div>
-    <div class="scroller"><div class="colhead"><span class="off">Offset</span><span class="hx">${[...Array(16)].map((_,k)=>`<i>${hx(k,2)}</i>`).join("")}</span><span class="as">ASCII</span></div>
+    <div class="scroller"><div class="colhead"><span class="off">Offset</span><span class="hx">${[...Array(ROWB)].map((_,k)=>`<i>${hx(k,2)}</i>`).join("")}</span><span class="as">ASCII</span></div>
     <div class="view" tabindex="0" aria-label="Widok hex pliku ${p.tag}"><div class="spacer"></div><div class="rows"></div></div></div>
     <div class="pfoot"></div>`;
   p.el=el;p.view=el.querySelector(".view");p.rows=el.querySelector(".rows");p.spacer=el.querySelector(".spacer");p.foot=el.querySelector(".pfoot");
@@ -19933,6 +19934,32 @@ function setWindows(code){
   if(empty.length)toast(_L`Dodano okno ${empty.join(" i ")} – wczytaj plik przyciskiem Otwórz albo upuść go na panel.`);
 }
 $("#winSeg").addEventListener("click",e=>{const b=e.target.closest("[data-win]");if(b)setWindows(b.dataset.win)});
+/* ---- liczba bajtów w wierszu (konfigurowalna: presety + własna 1–64) ---- */
+function setRowb(n,quiet){
+  n=Math.max(1,Math.min(64,Math.round(+n)||16));
+  if(n===ROWB&&quiet)return;
+  ROWB=n;savePref("rowb",n);shiftRows=[0,0,0];
+  const head=[...Array(ROWB)].map((_,k)=>`<i>${hx(k,2)}</i>`).join("");
+  panes.forEach(p=>{const h=p.el&&p.el.querySelector(".colhead .hx");if(h)h.innerHTML=head});
+  document.querySelectorAll("#rowbSeg [data-rowb]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.rowb===ROWB)));
+  const num=document.getElementById("rowbNum");if(num&&+num.value!==ROWB)num.value=ROWB;
+  sizeSpacers();panes.forEach(render);
+  const p=panes[act]||panes[0];if(p){ensureVisible(p,true);if(scrollLock)others(p).forEach(o=>o.view.scrollTop=peerTop(p,o));}
+  try{panes.forEach(mmapDraw)}catch(_){}
+  if(!quiet)toast(_L`Widok: ${ROWB} B w wierszu.`);
+}
+(function initRowb(){
+  const host=document.querySelector('.tg[data-grp="view"] .tgb')||(document.getElementById("laySeg")||{}).parentNode;
+  if(!host)return;
+  const seg=document.createElement("div");seg.className="seg";seg.id="rowbSeg";seg.setAttribute("role","group");seg.setAttribute("aria-label",_L("Bajtów w wierszu"));
+  const presets=[8,12,16,24,32];
+  seg.innerHTML='<span class="seglbl">'+_L("B/wiersz:")+'</span>'+presets.map(v=>`<button type="button" data-rowb="${v}" aria-pressed="${v===ROWB}" title="${_L("Pokaż tyle bajtów w każdym wierszu")}">${v}</button>`).join("")+`<input type="number" id="rowbNum" min="1" max="64" step="1" value="${ROWB}" style="width:4.6em;margin-left:4px" title="${_L("Własna liczba bajtów w wierszu (1–64)")}" aria-label="${_L("Własna liczba bajtów w wierszu")}">`;
+  host.appendChild(seg);
+  seg.addEventListener("click",e=>{const b=e.target.closest("[data-rowb]");if(b)setRowb(+b.dataset.rowb)});
+  const num=seg.querySelector("#rowbNum");
+  num.addEventListener("change",()=>setRowb(+num.value));
+  num.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setRowb(+num.value)}});
+})();
 $("#sync").addEventListener("change",e=>{sync=e.target.checked;savePref("sync",sync);if(sync&&scrollLock){mirror(panes[act]);others(panes[act]).forEach(o=>o.view.scrollTop=peerTop(panes[act],o))}updateAll()});
 $("#diffHL").addEventListener("change",e=>{diffHL=e.target.checked;savePref("diffHL",diffHL);panes.forEach(render);
   toast(diffHL?_L("Podświetlanie różnic między plikami włączone."):_L("Podświetlanie różnic między plikami wyłączone – okna pokazują czysty hex (zaznaczenie i edytowane bajty nadal są widoczne)."))});
@@ -23492,6 +23519,7 @@ function chgBarDraw(){if(!chgB)return;const b=chgB,cv=$("#chgCv"),dpr=devicePixe
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Drobna poprawka interfejsu: w oknie „Co nowego” plakietka „nowe” nie nachodzi już na tekst opisu zmian (szerokość kolumny z numerem wersji dopasowuje się do treści).": "Minor UI fix: in the What's new panel the “new” badge no longer overlaps the change text (the version column now sizes to its content)."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Moduł sum kontrolnych: wykrywanie algorytmu z 3 plików (oryginał, zmodyfikowany, zmodyfikowany z policzoną sumą) — DiffHex sam znajduje, gdzie leży suma i jak jest liczona, wykorzystując to, że „zmodyfikowany” i „zmodyfikowany + suma” różnią się tylko polem sumy. Nowa biblioteka presetów z podziałem na producenta i rodzinę sterownika (eksport/import JSON); każdy preset można policzyć i wpisać w dowolnym pliku.": "Checksum module: detect the algorithm from 3 files (original, modified, modified-with-checksum) — DiffHex finds where the checksum sits and how it is computed, using the fact that “modified” and “modified + checksum” differ only in the checksum field. New preset library grouped by manufacturer and controller family (JSON export/import); any preset can be computed and written into any file.", "Wykryj algorytm z 3 plików": "Detect algorithm from 3 files", "Wczytaj trzy pliki tego samego sterownika: oryginał, zmodyfikowany i zmodyfikowany z policzoną sumą. DiffHex sam znajdzie, gdzie leży suma i jak jest liczona.": "Load three files of the same controller: original, modified, and modified with the checksum corrected. DiffHex finds where the checksum is and how it is computed.", "Oryginał": "Original", "Zmodyfikowany": "Modified", "Zmod. + suma": "Modified + checksum", "Wykryj": "Detect", "Wykrywam…": "Detecting…", "Biblioteka presetów": "Preset library", "Zapisane schematy sum per producent i rodzina sterownika. Zastosuj preset, żeby policzyć i wpisać sumę w dowolnym pliku.": "Saved checksum schemes per manufacturer and controller family. Apply a preset to compute and write the checksum into any file.", "Producent": "Manufacturer", "Rodzina": "Family", "Zapisz preset": "Save preset", "Zapisz jako preset": "Save as preset", "Zastosuj": "Apply", "Eksport JSON": "Export JSON", "Import JSON": "Import JSON", "Pole sumy: ": "Checksum field: ", "zmiana: ": "change: ", "Nie rozpoznano standardowego algorytmu – dodaj definicję ręcznie, znając adres pola sumy powyżej.": "Standard algorithm not recognized — add a definition manually using the checksum field address above.", "Zapisano preset.": "Preset saved.", "Brak presetów. Wykryj algorytm z 3 plików albo zapisz ręcznie powyżej.": "No presets. Detect the algorithm from 3 files or save one manually above.", "Uzupełnij producenta i rodzinę, potem „Zapisz preset”.": "Fill in manufacturer and family, then “Save preset”."});
 const CHANGELOG=[
+  ["2.78",_L("Można ustawić, ile bajtów przypada na wiersz w oknach hex. W pasku „Widok” jest nowa grupa „B/wiersz”: gotowe 8 / 12 / 16 / 24 / 32 albo własna liczba 1–64 w polu obok. Nagłówek kolumn, adresy, kursor, zaznaczenie i minimapa dopasowują się automatycznie, a ustawienie jest zapamiętywane.")],
   ["2.77",_L("Panel dla sterowników Delco E78. Gdy wczytasz do okna odczyt E78 (3 MB), DiffHex sam go rozpoznaje i otwiera panel „E78 · termostat i wentylator”: suwaki map zadanej temperatury płynu i temperatur wentylatora, wykresy „tak jak w pliku” i „po zmianie” w dwóch kolorach, kreator „Szybka zmiana” (sufit termostatu, siła wentylatora) oraz własne mapy. Zmiany nanoszone są wprost na plik w oknie (sumy kontrolne poprawiasz osobno). Panel otwierasz i zamykasz przyciskiem 🌡 E78.")],
   ["2.76",_L("Pasek „Przenieś do C” można teraz przenieść pod okna – tak jak paski Szukaj czy Przewijanie. Użyj przycisku „⬇ pod okna” na pasku (albo przeciągnij), a „⬆ na górę” wraca go na miejsce. Ustawienie jest zapamiętywane.")],
   ["2.75",_L("Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.")],
@@ -23702,6 +23730,7 @@ const CHANGELOG=[
 "Minimapa pliku: kolor = entropia (ciemne/szare = padding i dane o niskiej entropii, jasne = kod/kompresja). Czerwone kreski = różnice. Klik = skok pod adres.":"File minimap: colour = entropy (dark/grey = padding and low-entropy data, bright = code/compression). Red ticks = differences. Click = jump to that address.",
 "Trzy usprawnienia dla trudnych miejsc o słabym kontekście. 1) Minimapa pod każdym oknem: pasek pokazujący cały plik na raz, pokolorowany wg entropii (szare = padding/dane o niskiej entropii, jasne = kod/kompresja/sumy), z zaznaczeniem różnic i widocznego fragmentu; kliknięcie przeskakuje pod dany adres. Od razu widać, gdzie kontekst jest mocny, a gdzie „morze zer”. 2) „Daleka kotwica”: gdy tuż przy zmianie nic charakterystycznego nie ma, program sięga dalej po najbliższy unikalny punkt, znajduje go w pliku docelowym i kładzie zmianę o zmierzoną odległość (jeśli niezmienione bajty po drodze się zgadzają). 3) Model przesunięcia między pewnymi zmianami, gdy obie strony są zgodne i otoczenie pasuje w 100%, nanosi zmianę zamiast tylko ją proponować.":"Three improvements for hard, weak-context spots. 1) A minimap under each window: a strip showing the whole file at once, coloured by entropy (grey = padding/low-entropy data, bright = code/compression/checksums), with differences and the visible range marked; clicking jumps to that address. You see at once where the context is strong and where it's a “sea of zeros”. 2) “Far anchor”: when there's nothing distinctive right next to a change, the program reaches further out for the nearest unique point, finds it in the target file and places the change at the measured distance (if the unchanged bytes in between match). 3) The offset model between certain changes now applies the change, instead of only proposing it, when both sides agree and the surroundings match 100%."});
 ((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Panel dla sterowników Delco E78. Gdy wczytasz do okna odczyt E78 (3 MB), DiffHex sam go rozpoznaje i otwiera panel „E78 · termostat i wentylator”: suwaki map zadanej temperatury płynu i temperatur wentylatora, wykresy „tak jak w pliku” i „po zmianie” w dwóch kolorach, kreator „Szybka zmiana” (sufit termostatu, siła wentylatora) oraz własne mapy. Zmiany nanoszone są wprost na plik w oknie (sumy kontrolne poprawiasz osobno). Panel otwierasz i zamykasz przyciskiem 🌡 E78.":"Panel for Delco E78 ECUs. When you load an E78 read (3 MB) into a window, DiffHex recognises it and opens the „E78 · thermostat and fan” panel: sliders for the coolant target-temperature and fan-temperature maps, „as in the file” vs „after change” charts in two colours, a „Quick change” wizard (thermostat cap, fan strength) and custom maps. Changes are written straight into the file in the window (correct checksums separately). Toggle the panel with the 🌡 E78 button."});
+((t,o)=>{for(const k in o)if(!(k in t))t[k]=o[k]})(EN_T,{"Bajtów w wierszu":"Bytes per row","B/wiersz:":"B/row:","Pokaż tyle bajtów w każdym wierszu":"Show this many bytes in each row","Własna liczba bajtów w wierszu (1–64)":"Custom number of bytes per row (1–64)","Własna liczba bajtów w wierszu":"Custom number of bytes per row","Widok: ⟦0⟧ B w wierszu.":"View: ⟦0⟧ B per row.","Można ustawić, ile bajtów przypada na wiersz w oknach hex. W pasku „Widok” jest nowa grupa „B/wiersz”: gotowe 8 / 12 / 16 / 24 / 32 albo własna liczba 1–64 w polu obok. Nagłówek kolumn, adresy, kursor, zaznaczenie i minimapa dopasowują się automatycznie, a ustawienie jest zapamiętywane.":"You can set how many bytes each row shows in the hex windows. The „View” bar has a new „B/row” group: presets 8 / 12 / 16 / 24 / 32 or a custom 1–64 value in the field beside them. The column header, addresses, cursor, selection and minimap all follow, and the setting is remembered."});
 const VERSION=CHANGELOG[0][0];
 if(window.hexdiffDesktop)$("#dlBtn").hidden=true;   // w programie na Windows – już zainstalowany
 $("#verTag").textContent="v"+VERSION;$("#verTag2").textContent=_L("wersja ")+VERSION;
